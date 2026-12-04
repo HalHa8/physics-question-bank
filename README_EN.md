@@ -85,6 +85,8 @@ project workflow, not an unattended background updater or an automatic GitHub pu
 
 The source CLI accepts the question numbers shown on screen and supports keyword inclusion and exclusion, including case-sensitive physics units. [CLI guide](docs/AI_DATABASE_GUIDE.md)
 
+On the `codex/refactor-backend-modules` source branch, open the paper workspace and choose **按卷面打印** to print the A4 questions or **打印答案** for a separate answer handout with matching numbers. Both support Save as PDF in the browser. In the answer space of a written question, Enter adds one line and Backspace removes one. Saving the paper preserves the spacing.
+
 ## Windows portable package
 
 On Windows 10/11 x64, download the `PhysicsBank-Windows-x64` artifact from the

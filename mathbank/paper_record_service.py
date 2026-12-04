@@ -5,6 +5,7 @@ from pathlib import Path
 from fastapi import BackgroundTasks, Depends, File, Form, Header, HTTPException, Query, Request, Response, UploadFile
 from sqlalchemy.orm import Session
 from mathbank.database import get_db
+from mathbank.paper_layout import normalize_solution_space_cm, paper_question_overrides
 from dataclasses import dataclass
 from typing import Any, Callable
 from mathbank.application_state import RuntimeState
@@ -63,6 +64,7 @@ def save_paper(payload: dict, background_tasks: BackgroundTasks, db: Session=Dep
             raise ValueError("单份试卷不能超过 200 道题。")
 
         normalized_items = []
+        question_overrides = {}
         seen_question_ids = set()
         for item in questions_payload:
             if not isinstance(item, dict):
@@ -75,6 +77,9 @@ def save_paper(payload: dict, background_tasks: BackgroundTasks, db: Session=Dep
                 raise ValueError("同一道题不能在一份试卷中重复出现。")
             seen_question_ids.add(question_id)
             normalized_items.append((question_id, score))
+            overrides = paper_question_overrides(item)
+            if overrides:
+                question_overrides[str(question_id)] = overrides
 
         questions = db.query(dependencies.Question).filter(
             dependencies.Question.id.in_(seen_question_ids)
@@ -89,9 +94,18 @@ def save_paper(payload: dict, background_tasks: BackgroundTasks, db: Session=Dep
         meta = payload.get("metadata", {})
         if not isinstance(meta, dict):
             meta = {}
+        meta = dict(meta)
         meta["show_secret"] = payload.get("show_secret", True)
         meta["show_notice"] = payload.get("show_notice", True)
         meta["section_order"] = dependencies.normalize_section_order(payload.get("section_order", meta.get("section_order")))
+
+        meta.pop("question_overrides", None)
+        if question_overrides:
+            meta["question_overrides"] = question_overrides
+        if "solution_space_default" in payload:
+            meta["solution_space_default"] = normalize_solution_space_cm(
+                payload["solution_space_default"], default=0 if paper_type == "exam_19" else 7,
+            )
 
         paper = dependencies.Paper(
             title=title,
@@ -156,8 +170,40 @@ def get_paper_detail(paper_id: int, db: Session=Depends(get_db), *, dependencies
         if not paper:
             return dependencies.JSONResponse(content={'status': 'error', 'message': '试卷不存在'}, status_code=404)
         rows = db.query(dependencies.PaperQuestion, dependencies.Question).join(dependencies.Question, dependencies.Question.id == dependencies.PaperQuestion.question_id).filter(dependencies.PaperQuestion.paper_id == paper_id).order_by(dependencies.PaperQuestion.order_index.asc()).all()
-        questions_list = [{'id': question.id, 'score': paper_question.score, 'question': question.to_dict(dependencies.get_active_version_code())} for (paper_question, question) in rows]
+        try:
+            stored_meta = dependencies.json.loads(paper.metadata_json or "{}")
+        except (TypeError, ValueError):
+            stored_meta = {}
+        if not isinstance(stored_meta, dict):
+            stored_meta = {}
+        stored_overrides = stored_meta.get("question_overrides")
+        if not isinstance(stored_overrides, dict):
+            stored_overrides = {}
         result = paper.to_dict()
+        if "solution_space_default" in stored_meta:
+            result["solution_space_default"] = normalize_solution_space_cm(
+                stored_meta["solution_space_default"], default=0 if paper.paper_type == "exam_19" else 7,
+            )
+
+        def saved_overrides(question_id):
+            entry = stored_overrides.get(str(question_id))
+            if isinstance(entry, dict):
+                try:
+                    return paper_question_overrides(entry)
+                except ValueError:
+                    pass
+            return {}
+
+        questions_list = [
+            {
+                **saved_overrides(question.id),
+                "id": question.id,
+                "score": paper_question.score,
+                "question": question.to_dict(dependencies.get_active_version_code()),
+            }
+            for paper_question, question in rows
+        ]
+
         result['questions'] = questions_list
         return {'status': 'success', 'data': result}
     except Exception as e:

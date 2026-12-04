@@ -14,6 +14,7 @@ from fastapi.routing import APIRoute
 import pytest
 
 from mathbank import docx_import_service, pdf_import_service, web_assets, version_updates
+from mathbank.paper_layout import paper_layout_head
 from mathbank.document_import_context import DocumentImportDependencies
 from mathbank.document_postprocess import post_process_questions
 from mathbank.task_manager import TaskManager
@@ -199,6 +200,7 @@ def test_web_assets_keep_cache_token_and_missing_file_contract(tmp_path):
         local_token="test-only-token", server_instance_id="test-only-instance",
     )
     html = response.body.decode()
+    assert paper_layout_head() in html
     assert "test-only-token" in html and "test-only-instance" in html
     assert '/static/js/qa-data.js?v=' in html and '/static/js/qa.js?v=' in html
     assert response.headers["Cache-Control"] == "no-cache, no-store, must-revalidate"

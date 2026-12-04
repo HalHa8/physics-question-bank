@@ -8,6 +8,7 @@ from mathbank.database import get_db
 from dataclasses import dataclass
 from typing import Any, Callable
 from mathbank.application_state import RuntimeState
+from mathbank.paper_layout import paper_question_overrides
 
 
 @dataclass(frozen=True)
@@ -93,8 +94,10 @@ def _prepare_paper_export_questions(questions_input, db: Session, *, dependencie
         except (TypeError, ValueError) as exc:
             raise dependencies.PaperExportValidationError('试卷中包含无效的题目分值。') from exc
         export_item = {'question': question_data, 'score': score}
-        if item.get('solution_space') is not None:
-            export_item['solution_space'] = item.get('solution_space')
+        try:
+            export_item.update(paper_question_overrides(item))
+        except ValueError as exc:
+            raise dependencies.PaperExportValidationError(str(exc)) from exc
         questions_data.append(export_item)
     return questions_data
 

@@ -5,6 +5,8 @@ from pathlib import Path
 
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
+from .paper_layout import paper_layout_head
+
 
 def set_no_cache_headers(response):
     response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
@@ -41,7 +43,7 @@ def build_index_response(*, static_dir: Path, js_dir: Path, css_dir: Path,
 
         # Inject the token and server_instance_id directly into index.html to bypass any cookie blocking policies
         token_script = f'<script>window.__localToken = "{local_token}"; window.__serverInstanceId = "{server_instance_id}"; window.__pdfCloudOnly = {str(pdf_cloud_only).lower()};</script>'
-        html_content = html_content.replace('<head>', f'<head>\n    {token_script}')
+        html_content = html_content.replace('<head>', f'<head>\n    {token_script}\n    {paper_layout_head()}')
 
         res = HTMLResponse(content=html_content)
         set_no_cache_headers(res)

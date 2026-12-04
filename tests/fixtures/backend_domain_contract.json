@@ -2,10 +2,10 @@
   "baseline_commit": "94de5dd1fd5e9fd4ea6256312be2e1ebf311899f",
   "intentional_algorithm_updates": {
     "healthz": {
-      "upstream_commit": "393634b9c5f7d2a2a9a7319c43f88e621036bfd8",
-      "reason": "Expose a checkout-scoped identity for safe launcher port reuse.",
-      "previous_body_sha256": "adab4acf18e4099ef7ff609db0bd8fcb25b9d758afa2f5e1107c7deba9e1a922",
-      "behavior_regressions": "tests/test_health.py; tests/test_launcher_ports_integration.py"
+      "source_commit": "bf587bbd8f7fc4ca3c181e668437849bbcb5a098",
+      "reason": "Check new derived schema and inject disabled PDF feature flag without changing branding, health or version contracts.",
+      "previous_body_sha256": "fa9092b8bbc9fcdda1271c43407b493825db40e1702b5b2af6be232c50bccf7d",
+      "behavior_regressions": "tests/test_health.py; tests/test_backend_decoupling.py; tests/test_physics_v3_sync.py"
     },
     "get_version_info": {
       "upstream_commit": "393634b9c5f7d2a2a9a7319c43f88e621036bfd8",
@@ -146,12 +146,6 @@
           "behavior_regressions": "tests/test_backend_domains.py; tests/test_document_task_store.py; tests/test_physics_v3_sync.py; tests/test_large_library_upgrade.py"
         }
       ]
-    },
-    "healthz": {
-      "source_commit": "bf587bbd8f7fc4ca3c181e668437849bbcb5a098",
-      "reason": "Check new derived schema and inject disabled PDF feature flag without changing branding, health or version contracts.",
-      "previous_body_sha256": "fa9092b8bbc9fcdda1271c43407b493825db40e1702b5b2af6be232c50bccf7d",
-      "behavior_regressions": "tests/test_health.py; tests/test_backend_decoupling.py; tests/test_physics_v3_sync.py"
     },
     "read_index": {
       "source_commit": "bf587bbd8f7fc4ca3c181e668437849bbcb5a098",
@@ -334,16 +328,32 @@
       "behavior_regressions": "tests/test_paper.py; tests/test_api.py; tests/test_question_references_api.py"
     },
     "get_paper_detail": {
-      "source_commit": "bf587bbd8f7fc4ca3c181e668437849bbcb5a098",
-      "reason": "Read reference-aware detail/summary projections without altering stored paper snapshots.",
-      "previous_body_sha256": "5fe1483d9fa543bc349003f67ee511714fbafde7a74b32b3458de27741eb17d6",
-      "behavior_regressions": "tests/test_paper.py; tests/test_api.py; tests/test_question_references_api.py"
+      "upstream_commit": "9a19ea9ff17dbb7e1809ef74f740560e9e6f20bf",
+      "reason": "Read optional validated line and centimeter settings while preserving historical records with missing or malformed overrides.",
+      "previous_body_sha256": "8e00abde6285f0f432d584661f0eb7ce9a6e2a830a8bf1eb04ed9024fa3b50dc",
+      "behavior_regressions": "tests/test_paper.py; tests/test_paper_solution_space.py; tests/test_saved_paper_zero_score.py",
+      "previous_audits": [
+        {
+          "source_commit": "bf587bbd8f7fc4ca3c181e668437849bbcb5a098",
+          "reason": "Read reference-aware detail/summary projections without altering stored paper snapshots.",
+          "previous_body_sha256": "5fe1483d9fa543bc349003f67ee511714fbafde7a74b32b3458de27741eb17d6",
+          "behavior_regressions": "tests/test_paper.py; tests/test_api.py; tests/test_question_references_api.py"
+        }
+      ]
     },
     "_prepare_paper_export_questions": {
-      "source_commit": "bf587bbd8f7fc4ca3c181e668437849bbcb5a098",
-      "reason": "Preflight missing assets, preserve source comments/references in export copies and support new layout/image profiles; fail before native compilation when incomplete.",
-      "previous_body_sha256": "faddc97a2b8cfa22ad76feb73c4a200aa8613db8ec1008f6ba3c3c7df52c477c",
-      "behavior_regressions": "tests/test_export_preflight.py; tests/test_markdown_table_exports.py; tests/test_word_export_lists.py; tests/test_paper.py; tests/test_physics_ocr_export.py"
+      "upstream_commit": "9a19ea9ff17dbb7e1809ef74f740560e9e6f20bf",
+      "reason": "Pass validated line counts to native exports with line-count precedence and preserve the HTTP validation error response.",
+      "previous_body_sha256": "383acd6b74b7d4eb6f79571bf452998036f8be03582c5cc47fbf368f209f373b",
+      "behavior_regressions": "tests/test_paper.py; tests/test_paper_solution_space.py; tests/test_saved_paper_zero_score.py",
+      "previous_audits": [
+        {
+          "source_commit": "bf587bbd8f7fc4ca3c181e668437849bbcb5a098",
+          "reason": "Preflight missing assets, preserve source comments/references in export copies and support new layout/image profiles; fail before native compilation when incomplete.",
+          "previous_body_sha256": "faddc97a2b8cfa22ad76feb73c4a200aa8613db8ec1008f6ba3c3c7df52c477c",
+          "behavior_regressions": "tests/test_export_preflight.py; tests/test_markdown_table_exports.py; tests/test_word_export_lists.py; tests/test_paper.py; tests/test_physics_ocr_export.py"
+        }
+      ]
     },
     "export_paper_tex": {
       "source_commit": "bf587bbd8f7fc4ca3c181e668437849bbcb5a098",
@@ -664,6 +674,12 @@
       "reason": "Bound ZIP preparation, backup-first atomic append, single accepted intent and safe storage failures; retain PhysicsBank P data and no model requests.",
       "previous_body_sha256": null,
       "behavior_regressions": "tests/test_library_transfer_tasks.py; tests/test_library_transfer_tasks_api.py; tests/test_library_transfer_storage_api.py; tests/test_library_transfer_upload.py; tests/test_physics_sharing_tasks.py; tests/test_physics_sharing_curriculum.py"
+    },
+    "save_paper": {
+      "upstream_commit": "9a19ea9ff17dbb7e1809ef74f740560e9e6f20bf",
+      "reason": "Validate per-paper line counts and persist overrides and the default in metadata without changing questions.",
+      "previous_body_sha256": "c40c268ec3cc8c05bbc3cfd52cc4047bee2659f92e767c12ea76f8c4117aad2f",
+      "behavior_regressions": "tests/test_paper.py; tests/test_paper_solution_space.py; tests/test_saved_paper_zero_score.py"
     }
   },
   "functions": {
@@ -909,11 +925,11 @@
     "clear_temp_crops": "9f684694d500fd53846b69c56437956fc5ab83d40376e207f4acb3bfb863a893",
     "ai_select_paper": "c62fbdb2775f7bbc7152ca2859709b308b63ed546649cbc6526b436a876d9d0e",
     "get_paper_questions": "662b8c191714ea30091acd13fce54be9847c658a6b4f7643ab898d745cea9de5",
-    "save_paper": "c40c268ec3cc8c05bbc3cfd52cc4047bee2659f92e767c12ea76f8c4117aad2f",
+    "save_paper": "4359aea6bd093ced462e0cd33938f30b90cb4bd430f01f88c7114ed2bfd0ffbe",
     "list_papers": "1693cbeb2ddd51d8b2030b4cc210a0e3ccbd565a13bc05632a5b41db5c003a7e",
-    "get_paper_detail": "8e00abde6285f0f432d584661f0eb7ce9a6e2a830a8bf1eb04ed9024fa3b50dc",
+    "get_paper_detail": "b2c8ece4bf6ba28259a8bae09f9e68d33fbcb62403f09fde4641a4d9c251d335",
     "delete_paper": "beac040c685f0aec49277d9ceacc3cb1291961b28c4451205e50c9580b789878",
-    "_prepare_paper_export_questions": "383acd6b74b7d4eb6f79571bf452998036f8be03582c5cc47fbf368f209f373b",
+    "_prepare_paper_export_questions": "03571764c508641716aa41c0421a06b20727a7b443ba676b8c33410d44dc874a",
     "export_paper_tex": "14bd6f379cf3b03c5c04c551a6f2266131cdf9473379ccd30ae43218dd0ef977",
     "export_paper_bundle": "7da17aee472b47c5610ce261bb857f830cafe02373667f185b4bd2cf65b33260",
     "explain_latex_compile_error": "555eb45c65d5677b7bf82f18b348987dc7b9b1a9a505b5fbc6a2c111734b01d1",
