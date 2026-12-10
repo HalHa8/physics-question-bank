@@ -202,10 +202,17 @@
       "behavior_regressions": "tests/test_question_transactions.py; tests/test_question_duplicate_api.py; tests/test_physics_knowledge_points.py; tests/test_question_references_api.py"
     },
     "delete_question": {
-      "source_commit": "bf587bbd8f7fc4ca3c181e668437849bbcb5a098",
-      "reason": "Save labels, source/reference relations and fingerprints atomically; check stale curriculum/project identity and retain rollback/duplicate safety.",
-      "previous_body_sha256": "67a9e781b56194fcac18be3ed685c28ca86c1e91f4a7d212262623766405e9fe",
-      "behavior_regressions": "tests/test_question_transactions.py; tests/test_question_duplicate_api.py; tests/test_physics_knowledge_points.py; tests/test_question_references_api.py"
+      "source_commit": "00bc369c5af5633a8d0aa5e20841fc680eaed352",
+      "upstream_commit": "7522ac3aa20f3cfe58eec81697a5934f3568fe8a",
+      "reason": "Preview printed numbers, scores and incoming references in one snapshot; optionally reject stale confirmation under a SQLite write lock. Legacy DELETE remains supported.",
+      "behavior_regressions": "tests/test_question_transactions.py; tests/test_preview_browser.py",
+      "previous_body_sha256": "2beede1b5946e39dcf314b00b3b165f1cd1aab90645dbb66ccc6f1064f6621f0",
+      "previous_audit": {
+        "source_commit": "bf587bbd8f7fc4ca3c181e668437849bbcb5a098",
+        "reason": "Save labels, source/reference relations and fingerprints atomically; check stale curriculum/project identity and retain rollback/duplicate safety.",
+        "previous_body_sha256": "67a9e781b56194fcac18be3ed685c28ca86c1e91f4a7d212262623766405e9fe",
+        "behavior_regressions": "tests/test_question_transactions.py; tests/test_question_duplicate_api.py; tests/test_physics_knowledge_points.py; tests/test_question_references_api.py"
+      }
     },
     "get_active_version_code": {
       "source_commit": "bf587bbd8f7fc4ca3c181e668437849bbcb5a098",
@@ -680,6 +687,26 @@
       "reason": "Validate per-paper line counts and persist overrides and the default in metadata without changing questions.",
       "previous_body_sha256": "c40c268ec3cc8c05bbc3cfd52cc4047bee2659f92e767c12ea76f8c4117aad2f",
       "behavior_regressions": "tests/test_paper.py; tests/test_paper_solution_space.py; tests/test_saved_paper_zero_score.py"
+    },
+    "get_delete_impact": {
+      "source_commit": "00bc369c5af5633a8d0aa5e20841fc680eaed352",
+      "upstream_commit": "7522ac3aa20f3cfe58eec81697a5934f3568fe8a",
+      "reason": "Preview printed numbers, scores and incoming references in one snapshot; optionally reject stale confirmation under a SQLite write lock. Legacy DELETE remains supported.",
+      "behavior_regressions": "tests/test_question_transactions.py; tests/test_preview_browser.py"
+    },
+    "get_settings": {
+      "source_commit": "00bc369c5af5633a8d0aa5e20841fc680eaed352",
+      "upstream_commit": "7522ac3aa20f3cfe58eec81697a5934f3568fe8a",
+      "reason": "Accept optional relay protocols, validate before writing and preserve omitted settings for older clients. Never infer a replacement model.",
+      "behavior_regressions": "tests/test_ai_responses.py; tests/test_api.py",
+      "previous_body_sha256": "96f06b42cce7f21c8e8c6f7bc116c2c120932e78bffbd39b65aaadf9bb1b0193"
+    },
+    "save_settings": {
+      "source_commit": "00bc369c5af5633a8d0aa5e20841fc680eaed352",
+      "upstream_commit": "7522ac3aa20f3cfe58eec81697a5934f3568fe8a",
+      "reason": "Accept optional relay protocols, validate before writing and preserve omitted settings for older clients. Never infer a replacement model.",
+      "behavior_regressions": "tests/test_ai_responses.py; tests/test_api.py",
+      "previous_body_sha256": "94761fbefd7e841585aeb3522821067d3a894c8810e61c881de2c5ac719e9326"
     }
   },
   "functions": {
@@ -830,7 +857,8 @@
     "start_library_import_task": "library_transfer_service",
     "start_library_export_task": "library_transfer_service",
     "get_library_transfer_task": "library_transfer_service",
-    "download_library_transfer_task": "library_transfer_service"
+    "download_library_transfer_task": "library_transfer_service",
+    "get_delete_impact": "question_commands"
   },
   "body_sha256": {
     "schedule_database_export": "c9946611c688c2a3f10ebcb98e11875959006cef23fab98ee0eb58456b4fd0c8",
@@ -874,8 +902,8 @@
     "draw_tikz_workbench_endpoint": "08a1a518f5293163978457b0a21dd9e8b7b6da1fa5f29d2b416df39961a0d6bf",
     "draw_tikz_from_image_endpoint": "e957971f3acc1dc0ee0b47d6bb7ed27ae60510c43b353503b388993014b44d1a",
     "ai_solve": "00c7bc61a81dfb7247a637b6c84a1424d6bbe8794cfef4f7ee994aadf5cc5e77",
-    "get_settings": "96f06b42cce7f21c8e8c6f7bc116c2c120932e78bffbd39b65aaadf9bb1b0193",
-    "save_settings": "94761fbefd7e841585aeb3522821067d3a894c8810e61c881de2c5ac719e9326",
+    "get_settings": "b65e2475aa9b2cc3e74c1060d99a4d3e6b1d7773f6c206e2b76b3c0f36bae5c7",
+    "save_settings": "ca1a67e5d1e9b538ceebd5c65d04400f5ba84138df6423427edb9a35bc35150c",
     "get_seq_mapping": "eba47c6034ef55a8326fc88f1dad7d8a412cc04678645e46851cec381907e1c5",
     "list_questions": "eb0c5e26860111e61d748895a1f36f7ff9f4c5e8eedf7c9e46ea6b40c4a00ceb",
     "_duplicate_payload_list": "4a90815efea521dec8394a084557875d28f019bf7262ac5470c3be6b4ca7d63c",
@@ -897,7 +925,7 @@
     "get_associated_questions": "6f16571fad731591a8700b2f742f5c93a494cf482449f8fadacbecdc1851472d",
     "associate_questions_endpoint": "03e28d42ca2e755acc31813c7eccf8e34fcdbcdc104c9ff895a7504c4c274a9f",
     "remove_association": "cd58cb65e5a0a1f76bf8f9699f87cedb0c978a2c9065bb854199f303ba8e8ed8",
-    "delete_question": "2beede1b5946e39dcf314b00b3b165f1cd1aab90645dbb66ccc6f1064f6621f0",
+    "delete_question": "7921715e0540a41be0112984ad66f4f723d7fdaf9e90df006b4d087e1a010fed",
     "get_current_curriculum": "973e9abfa963822646cef7d12c785b1dbfea2b181e98e0389980ca3aab3d2497",
     "load_or_init_metadata": "e09d7a5d4e9265b56e898445e796ef996b32b6d68607050aed0363bdb1d50273",
     "get_active_version_code": "0cebe5a731c95a2c84a6f33766db34cceeb75369c1e555e233a3afbcac09965f",
@@ -980,6 +1008,7 @@
     "start_library_import_task": "145a79f7ba361f7bbc46a8b6ac209b3fb9214c3f756447004a17f5e8216e2004",
     "start_library_export_task": "1865d2f375d851014d217f8bce42e4282aa1d8161ce600adcc06ba3d55489f3a",
     "get_library_transfer_task": "f71a925c446999c3a833d55db2746dcbfcb431085b214049008f62d13c31b46d",
-    "download_library_transfer_task": "da92f901dad01f6dfa1e91283a80e54068959108b3194bfc4664fcfcd5101cf0"
+    "download_library_transfer_task": "da92f901dad01f6dfa1e91283a80e54068959108b3194bfc4664fcfcd5101cf0",
+    "get_delete_impact": "2015c6fa150e64e7076b6caaf00a988c3700314e4c23f836e5219c2f3510231b"
   }
 }

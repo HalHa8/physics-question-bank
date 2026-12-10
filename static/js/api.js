@@ -1347,6 +1347,10 @@
         function renderModelSelector(typeKey, provider, selectedValue = "") {
             const container = document.getElementById(`${typeKey}ModelValueContainer`);
             if (!container) return;
+            const taskName = (document.getElementById(`${typeKey}ModelProvider`)?.getAttribute?.('aria-label') || '模型')
+                .replace(/供应商$/, '');
+            const modelLabel = MathBankSafe.escapeAttribute(`${taskName}名称`);
+            const reasoningLabel = MathBankSafe.escapeAttribute(`${taskName}推理强度`);
             if (provider === 'deepseek') selectedValue = normalizeDeepseekModelName(selectedValue);
             
             const isZhongzhan = provider === 'zhongzhan' || provider === 'zhongzhan_gpt' || provider === 'zhongzhan_claude';
@@ -1381,14 +1385,14 @@
                     <div class="flex items-center space-x-1.5 flex-1 min-w-0">
                         <!-- 70% 宽度：模型名称输入框 -->
                         <div class="w-[68%] min-w-0">
-                            <input type="text" id="settings_${typeKey}_model_input" list="${safeDatalistId}"
+                            <input type="text" id="settings_${typeKey}_model_input" list="${safeDatalistId}" aria-label="${modelLabel}"
                                    placeholder="输入模型名称 (如 gpt-5.6-sol)"
                                    value="${safeRawModel}" class="glass-input w-full px-2.5 py-1.5 rounded-lg text-xs font-mono">
                         </div>
                         <!-- 30% 宽度：推理强度选择框 -->
                         <div class="w-[32%] shrink-0">
-                            <select id="settings_${typeKey}_reasoning_select" class="glass-select w-full px-1.5 py-1.5 rounded-lg text-xs font-mono text-slate-700 dark:text-slate-200" title="选择中转站模型的推理强度 (Reasoning Effort)">
-                                <option value="default" ${reasoningEffort === 'default' ? 'selected' : ''}></option>
+                            <select id="settings_${typeKey}_reasoning_select" aria-label="${reasoningLabel}" class="glass-select w-full px-1.5 py-1.5 rounded-lg text-xs font-mono text-slate-700 dark:text-slate-200" title="选择中转站模型的推理强度 (Reasoning Effort)">
+                                <option value="default" ${reasoningEffort === 'default' ? 'selected' : ''}>默认</option>
                                 <option value="low" ${reasoningEffort === 'low' ? 'selected' : ''}>low</option>
                                 <option value="medium" ${reasoningEffort === 'medium' ? 'selected' : ''}>medium</option>
                                 <option value="high" ${reasoningEffort === 'high' ? 'selected' : ''}>high</option>
@@ -1424,7 +1428,7 @@
                 }).join('');
                 
                 container.innerHTML = `
-                    <select id="${selectId}" class="glass-select flex-1 px-2.5 py-1.5 rounded-lg text-xs min-w-0">
+                    <select id="${selectId}" aria-label="${modelLabel}" class="glass-select flex-1 px-2.5 py-1.5 rounded-lg text-xs min-w-0">
                         ${optionsHtml}
                     </select>
                     <button type="button" onclick="addCustomModelName('${provider}', '${typeKey}')" 
@@ -1523,8 +1527,12 @@
                     
                     document.getElementById('settingsZhongzhanGptKey').value = settings.zhongzhan_gpt_key || '';
                     document.getElementById('settingsZhongzhanGptBaseUrl').value = settings.zhongzhan_gpt_base_url || '';
+                    const gptProtocol = document.getElementById('settingsZhongzhanGptProtocol');
+                    if (gptProtocol) gptProtocol.value = settings.zhongzhan_gpt_api_protocol || 'auto';
                     document.getElementById('settingsZhongzhanClaudeKey').value = settings.zhongzhan_claude_key || '';
                     document.getElementById('settingsZhongzhanClaudeBaseUrl').value = settings.zhongzhan_claude_base_url || '';
+                    const claudeProtocol = document.getElementById('settingsZhongzhanClaudeProtocol');
+                    if (claudeProtocol) claudeProtocol.value = settings.zhongzhan_claude_api_protocol || 'auto';
                     
                     // 1. AI 智能解题模型
                     const solveCfg = parseModelConfig(settings.prefer_solve_model, 'deepseek', 'deepseek-flash');
@@ -1749,9 +1757,13 @@
             
             formData.append('zhongzhan_gpt_key', zhongzhanGptKey);
             formData.append('zhongzhan_gpt_base_url', zhongzhanGptBaseUrl);
+            const gptProtocol = document.getElementById('settingsZhongzhanGptProtocol')?.value;
+            if (gptProtocol) formData.append('zhongzhan_gpt_api_protocol', gptProtocol);
             formData.append('zhongzhan_gpt_ocr_model', zhongzhanGptOcrModel);
             formData.append('zhongzhan_claude_key', zhongzhanClaudeKey);
             formData.append('zhongzhan_claude_base_url', zhongzhanClaudeBaseUrl);
+            const claudeProtocol = document.getElementById('settingsZhongzhanClaudeProtocol')?.value;
+            if (claudeProtocol) formData.append('zhongzhan_claude_api_protocol', claudeProtocol);
             formData.append('zhongzhan_claude_ocr_model', zhongzhanClaudeOcrModel);
             
             formData.append('prefer_engine', preferEngine);
@@ -3287,7 +3299,7 @@
                     'ocean': '#0ea5e9',
                     'emerald': '#10b981',
                     'amber': '#f59e0b',
-                    'crimson': '#f43f5e'
+                    'crimson': '#ac3b30'
                 };
                 dot.style.backgroundColor = colorMap[themeName] || '#0f172a';
                 nameSpan.textContent = getThemeChineseName(themeName);
@@ -3297,13 +3309,8 @@
             const themesOnly = ['obsidian', 'violet', 'ocean', 'emerald', 'amber', 'crimson'];
             themesOnly.forEach(t => {
                 const check = document.getElementById(`check-${t}`);
-                if (check) {
-                    if (t === themeName) {
-                        check.classList.remove('hidden');
-                    } else {
-                        check.classList.add('hidden');
-                    }
-                }
+                check?.classList.toggle('hidden', t !== themeName);
+                check?.closest('button')?.setAttribute('aria-pressed', String(t === themeName));
             });
             
             if (save) {
@@ -3314,87 +3321,57 @@
             }
         };
 
-        // Dropdown toggle logic
-        window.toggleThemeDropdown = function(event) {
-            event.stopPropagation();
-            const menu = document.getElementById('themeDropdownMenu');
-            const arrow = document.getElementById('themeDropdownArrow');
-            if (!menu) return;
-            
-            const isOpen = !menu.classList.contains('pointer-events-none');
-            if (isOpen) {
-                closeThemeDropdown();
-            } else {
-                menu.classList.remove('scale-90', 'opacity-0', 'pointer-events-none');
-                menu.classList.add('scale-100', 'opacity-100');
-                const themeDropdownButton = document.getElementById('themeDropdownBtn');
-                if (themeDropdownButton) themeDropdownButton.setAttribute('aria-expanded', 'true');
-                if (arrow) arrow.classList.add('rotate-180');
-                
-                // Add click listener to close when clicking outside
-                document.addEventListener('click', closeThemeDropdownOnce);
-            }
-        };
-        
-        function closeThemeDropdown() {
-            const menu = document.getElementById('themeDropdownMenu');
-            const arrow = document.getElementById('themeDropdownArrow');
-            if (!menu) return;
-            menu.classList.add('scale-90', 'opacity-0', 'pointer-events-none');
-            menu.classList.remove('scale-100', 'opacity-100');
-            const themeDropdownButton = document.getElementById('themeDropdownBtn');
-            if (themeDropdownButton) themeDropdownButton.setAttribute('aria-expanded', 'false');
-            if (arrow) arrow.classList.remove('rotate-180');
-            document.removeEventListener('click', closeThemeDropdownOnce);
-        }
-        
-        function closeThemeDropdownOnce() {
-            closeThemeDropdown();
-        }
-
         window.selectTheme = function(themeName) {
             window.changeTheme(themeName);
-            closeThemeDropdown();
         };
 
-        // Workspace Dropdown toggle logic
-        window.toggleWorkspaceDropdown = function(event) {
-            event.stopPropagation();
-            const menu = document.getElementById('workspaceDropdownMenu');
-            const arrow = document.getElementById('workspaceDropdownArrow');
-            if (!menu) return;
-            
-            const isOpen = !menu.classList.contains('pointer-events-none');
-            if (isOpen) {
-                closeWorkspaceDropdown();
-            } else {
-                if (typeof closeThemeDropdown === 'function') closeThemeDropdown();
-                menu.classList.remove('scale-90', 'opacity-0', 'pointer-events-none');
-                menu.classList.add('scale-100', 'opacity-100');
-                const workspaceDropdownButton = document.getElementById('workspaceDropdownBtn');
-                if (workspaceDropdownButton) workspaceDropdownButton.setAttribute('aria-expanded', 'true');
-                if (arrow) arrow.classList.add('rotate-180');
-                document.addEventListener('click', closeWorkspaceDropdownOnce);
+        function bindHeaderDisclosure(prefix) {
+            const container = document.getElementById(prefix + 'DropdownContainer');
+            const trigger = document.getElementById(prefix + 'DropdownBtn');
+            const options = document.getElementById(prefix + 'DropdownMenu');
+            const arrow = document.getElementById(prefix + 'DropdownArrow');
+            if (!container || !trigger || !options) return;
+
+            function setOpen(open) {
+                options.hidden = !open;
+                trigger.setAttribute('aria-expanded', String(open));
+                arrow?.classList.toggle('rotate-180', open);
             }
-        };
 
-        function closeWorkspaceDropdown() {
-            const menu = document.getElementById('workspaceDropdownMenu');
-            const arrow = document.getElementById('workspaceDropdownArrow');
-            if (!menu) return;
-            menu.classList.add('scale-90', 'opacity-0', 'pointer-events-none');
-            menu.classList.remove('scale-100', 'opacity-100');
-            const workspaceDropdownButton = document.getElementById('workspaceDropdownBtn');
-            if (workspaceDropdownButton) workspaceDropdownButton.setAttribute('aria-expanded', 'false');
-            if (arrow) arrow.classList.remove('rotate-180');
-            document.removeEventListener('click', closeWorkspaceDropdownOnce);
+            function closeAndReturnFocus() {
+                trigger.focus();
+                setOpen(false);
+            }
+
+            trigger.addEventListener('click', () => setOpen(options.hidden));
+            options.addEventListener('click', event => {
+                if (event.target.closest('button')) closeAndReturnFocus();
+            });
+            container.addEventListener('keydown', event => {
+                if (event.key === 'Escape' && !options.hidden) {
+                    event.preventDefault();
+                    closeAndReturnFocus();
+                }
+            });
+            container.addEventListener('focusout', event => {
+                if (event.relatedTarget && !container.contains(event.relatedTarget)) setOpen(false);
+            });
+            document.addEventListener('click', event => {
+                if (!container.contains(event.target) && !options.hidden) {
+                    if (options.contains(document.activeElement)) closeAndReturnFocus();
+                    else setOpen(false);
+                }
+            });
         }
 
-        function closeWorkspaceDropdownOnce() {
-            closeWorkspaceDropdown();
-        }
+        bindHeaderDisclosure('workspace');
+        bindHeaderDisclosure('theme');
 
         window.setAppNavigationActive = function(targetId) {
+            document.querySelectorAll('#workspaceDropdownMenu [id^="ws-btn-"]').forEach(button => {
+                if (button.id === 'ws-btn-' + targetId) button.setAttribute('aria-current', 'page');
+                else button.removeAttribute('aria-current');
+            });
             document.querySelectorAll('[data-app-nav-target]').forEach((button) => {
                 const isActive = button.dataset.appNavTarget === targetId;
                 if (isActive) {
@@ -3456,7 +3433,6 @@
             if (checkQa) checkQa.classList.toggle('hidden', workspaceId !== 'qa');
             if (btnQa) btnQa.classList.toggle('font-medium', workspaceId === 'qa');
 
-            closeWorkspaceDropdown();
         };
 
         window.toggleDarkMode = function() {
@@ -3478,7 +3454,7 @@
                 'emerald': '翡翠绿',
                 'ocean': '深海蓝',
                 'amber': '琥珀橙',
-                'crimson': '玫瑰红'
+                'crimson': '朱砂红'
             };
             return names[themeName] || themeName;
         }
@@ -3494,7 +3470,7 @@
         }
 
         function initTheme() {
-            const savedTheme = localStorage.getItem('theme-color') || 'violet';
+            const savedTheme = localStorage.getItem('theme-color') || 'crimson';
             const savedDarkMode = localStorage.getItem('dark-mode') === 'true';
             
             // Apply saved theme color without triggering toast

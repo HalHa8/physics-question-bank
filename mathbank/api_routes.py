@@ -210,6 +210,12 @@ ROUTES = [
     "options": {}
   },
   {
+    "name": "get_delete_impact",
+    "method": "get",
+    "path": "/api/questions/{question_id}/delete-impact",
+    "options": {}
+  },
+  {
     "name": "delete_question",
     "method": "delete",
     "path": "/api/questions/{question_id}",

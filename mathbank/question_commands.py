@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import Any, Callable
 from mathbank.application_state import RuntimeState
 from mathbank.database import Question
+from mathbank.question_delete_impact import affected_paper_totals, delete_impact, question_or_404
 from mathbank.knowledge_points import normalize_question_points, replace_question_points
 
 
@@ -505,24 +506,52 @@ def remove_association(question_id: int, background_tasks: BackgroundTasks, db: 
         raise dependencies.HTTPException(status_code=400, detail=f"解除关联失败: {str(e)}")
 
 
-def delete_question(question_id: int, background_tasks: BackgroundTasks, db: Session=Depends(get_db), *, dependencies: QuestionCommandsDependencies):
-    db_question = db.query(dependencies.Question).filter(dependencies.Question.id == question_id).first()
-    if not db_question:
-        raise dependencies.HTTPException(status_code=404, detail='未找到对应的题目')
-    image_paths_to_check = list(db_question.image_paths)
+def _current_delete_impact(db, question, totals, dependencies):
+    return delete_impact(
+        db, question, totals, dependencies.state.METADATA_CACHE.get('question_types', []),
+        dependencies.get_seq_mapping(db, [question.id]).get(question.id),
+    )
+
+
+def get_delete_impact(question_id: int, db: Session=Depends(get_db), *, dependencies: QuestionCommandsDependencies):
+    # SQLite does not start a consistent read snapshot for plain SELECTs.
+    connection = db.connection()
+    own_snapshot = not connection.connection.in_transaction
+    if own_snapshot:
+        connection.exec_driver_sql("BEGIN")
     try:
-        from sqlalchemy import func
-        from mathbank.database import QuestionSourceLabel
+        question = question_or_404(db, question_id)
+        impact = _current_delete_impact(db, question, affected_paper_totals(db, question_id), dependencies)
+        return dependencies.JSONResponse(impact, headers={"Cache-Control": "no-store"})
+    finally:
+        if own_snapshot:
+            db.rollback()
+
+
+def delete_question(question_id: int, background_tasks: BackgroundTasks, db: Session=Depends(get_db),
+                    revision: str | None=Header(default=None, alias="X-Question-Delete-Revision"),
+                    *, dependencies: QuestionCommandsDependencies):
+    from mathbank.database import QuestionSourceLabel
+    try:
+        if isinstance(revision, str):
+            db.connection().exec_driver_sql("BEGIN IMMEDIATE")
+        db_question = question_or_404(db, question_id)
+        totals = affected_paper_totals(db, question_id)
+        if isinstance(revision, str):
+            impact = _current_delete_impact(db, db_question, totals, dependencies)
+            if revision != impact["revision"]:
+                raise HTTPException(status_code=409, detail="删题影响已变化，请核对新预览。")
+        image_paths_to_check = list(db_question.image_paths)
         affected_reference_labels = {(row.book_key, row.label_key) for row in db.query(QuestionSourceLabel).filter_by(question_id=question_id)}
-        affected_paper_ids = [paper_id for (paper_id,) in db.query(dependencies.PaperQuestion.paper_id).filter(dependencies.PaperQuestion.question_id == question_id).distinct().all()]
-        if affected_paper_ids:
-            remaining_scores = dict(db.query(dependencies.PaperQuestion.paper_id, func.coalesce(func.sum(dependencies.PaperQuestion.score), 0)).filter(dependencies.PaperQuestion.paper_id.in_(affected_paper_ids), dependencies.PaperQuestion.question_id != question_id).group_by(dependencies.PaperQuestion.paper_id).all())
-            for paper in db.query(dependencies.Paper).filter(dependencies.Paper.id.in_(affected_paper_ids)):
-                paper.total_score = int(remaining_scores.get(paper.id, 0))
+        for paper, total_after in totals:
+            paper.total_score = int(total_after)
         db.delete(db_question)
         db.flush()
         dependencies.refresh_reference_targets_for_labels(db, affected_reference_labels)
         db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
     except Exception as e:
         db.rollback()
         raise dependencies.HTTPException(status_code=400, detail=f'删除题目失败: {str(e)}')

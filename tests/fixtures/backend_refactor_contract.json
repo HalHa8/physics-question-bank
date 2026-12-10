@@ -309,6 +309,11 @@
       "name": "get_associated_questions"
     },
     {
+      "path": "/api/questions/{question_id}/delete-impact",
+      "method": "GET",
+      "name": "get_delete_impact"
+    },
+    {
       "path": "/api/questions/{question_id}/figure_align",
       "method": "POST",
       "name": "update_question_figure_align"
@@ -498,6 +503,19 @@
       ],
       "reason": "Explicit repeat-import confirmation/cancellation; no original route removed or renamed.",
       "behavior_regressions": "tests/test_library_transfer_api.py; tests/test_library_transfer_tasks_api.py; tests/test_library_transfer_tasks.py; tests/test_physics_sharing_curriculum.py"
+    },
+    "question_delete_impact": {
+      "source_commit": "00bc369c5af5633a8d0aa5e20841fc680eaed352",
+      "upstream_commit": "7522ac3aa20f3cfe58eec81697a5934f3568fe8a",
+      "routes": [
+        {
+          "path": "/api/questions/{question_id}/delete-impact",
+          "method": "GET",
+          "name": "get_delete_impact"
+        }
+      ],
+      "reason": "Preview printed numbers, scores and incoming references in one snapshot; optionally reject stale confirmation under a SQLite write lock. Legacy DELETE remains supported.",
+      "behavior_regressions": "tests/test_question_transactions.py; tests/test_preview_browser.py"
     }
   },
   "intentional_algorithm_updates": {

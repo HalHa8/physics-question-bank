@@ -113,6 +113,7 @@ DOMAINS = (
         'get_associated_questions',
         'associate_questions_endpoint',
         'remove_association',
+        'get_delete_impact',
         'delete_question',
     )),
     (curriculum_service, curriculum_service.CurriculumServiceDependencies, (

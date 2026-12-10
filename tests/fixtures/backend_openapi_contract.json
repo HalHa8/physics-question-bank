@@ -1,7 +1,7 @@
 {
   "baseline_commit": "94de5dd1fd5e9fd4ea6256312be2e1ebf311899f",
-  "openapi_sha256": "545eb813ec55704b548a1df7823a955b83f50622a4daa4a7ae34957b326906c1",
-  "paths": 76,
+  "openapi_sha256": "5c53375bcffd952fa5cca0f92295c048ef84ff48225deed1570c2ff4ac0468e9",
+  "paths": 77,
   "intentional_update": {
     "source_commit": "3ab3ad25a24d03f354e85732101df64d5818e054",
     "previous_openapi_sha256": "c9e4e4cf35083f817d7bd15d3e69f55f7aae87475274c5ebb5851d33308f9974",
@@ -59,8 +59,7 @@
     },
     "/api/questions/{question_id}": {
       "get": "7619af4227b435a3d1415bb19dce8822cc14abdebd5358cc1c63620069439e74",
-      "put": "e3343b6fc86d38652f4aa2ca398d525e46db4edb6ea689ba8d3993de56079867",
-      "delete": "d8b90bbcbe17e5a8ecfa19b48f75633dce527c83f0009a76229cd3cae82d3f18"
+      "put": "e3343b6fc86d38652f4aa2ca398d525e46db4edb6ea689ba8d3993de56079867"
     },
     "/api/questions/{question_id}/figure_align": {
       "post": "f8bcf29d8593397502cb003140d51d8a2ecacb54feb45b0735aa2235aa2f9b2b"
@@ -183,7 +182,6 @@
     "Body_format_fraction_style_api_format_fractions_post": "13c8800e2733d7d43825dc613d46855ee8b158134ccfc537fcedb262ce1241f1",
     "Body_ocr_formula_api_ocr_post": "42c584cbcebd7ec1852642fba3e7e2cf4c82981a48dc43a1e46ac639eb0c5d56",
     "Body_render_tikz_endpoint_api_render_tikz_post": "0afa2044ad1a992d2c04580f99abb147178b026267a38fe55aac87dfe7706776",
-    "Body_save_settings_api_settings_save_post": "cd88bc5c61b56ae785c18655d7c396196b88a09e26b5c9483401c40e24844a69",
     "Body_update_question_figure_align_api_questions__question_id__figure_align_post": "d9d9baf4bd3caa7b80c9392429762226d03a241455ac0155498bbd6639c5421e",
     "Body_update_question_figure_layout_api_questions__question_id__figure_layout_post": "a324c88bff8d56156a69011c14025fd8fd337af74bc74f97896462f9731e9265",
     "Body_upload_batch_images_api_upload_batch_post": "75bde78956be231717df8c6dd8c5f0acde0e62725561956dc0446529af9910c0",
@@ -244,6 +242,12 @@
       "sha256": "acebc29c19277e999150d094af4e78927ccd9a510b687f5460d786beadafed62",
       "reason": "Add optional confirm_repeat_sha256, preserving all existing required fields.",
       "behavior_regressions": "tests/test_library_transfer_api.py; tests/test_library_transfer_tasks_api.py; tests/test_library_transfer_tasks.py; tests/test_physics_sharing_curriculum.py"
+    },
+    "Body_save_settings_api_settings_save_post": {
+      "previous_sha256": "cd88bc5c61b56ae785c18655d7c396196b88a09e26b5c9483401c40e24844a69",
+      "sha256": "775fe10dbcb3fe16a34b5a466ed642ea90dd90b20140c14f456cf4baf4fb801a",
+      "reason": "Accept optional relay protocols, validate before writing and preserve omitted settings for older clients. Never infer a replacement model.",
+      "behavior_regressions": "tests/test_ai_responses.py; tests/test_api.py"
     }
   },
   "sharing_confirmation_update": {
@@ -251,5 +255,27 @@
     "previous_openapi_sha256": "3fc10baffbea4f5806627d4a295790dd1b68629d33acad4ea73487ccfc644f66",
     "reason": "One additive path with POST confirmation and DELETE cancellation, protected by local token; repeat checks apply to synchronous and background imports.",
     "behavior_regressions": "tests/test_library_transfer_api.py; tests/test_library_transfer_tasks_api.py; tests/test_library_transfer_tasks.py; tests/test_physics_sharing_curriculum.py"
+  },
+  "delete_preview_and_relay_protocols": {
+    "previous_sha256": "545eb813ec55704b548a1df7823a955b83f50622a4daa4a7ae34957b326906c1",
+    "upstream_commit": "7522ac3aa20f3cfe58eec81697a5934f3568fe8a",
+    "new_operation": {
+      "path": "/api/questions/{question_id}/delete-impact",
+      "method": "GET",
+      "name": "get_delete_impact"
+    },
+    "sha256": "95ca425f4018c7c3dd477418bad7c21d0ee59447290131436e6cb3e95be81a64",
+    "reason": "Preview printed numbers, scores and incoming references in one snapshot; optionally reject stale confirmation under a SQLite write lock. Legacy DELETE remains supported. Accept optional relay protocols, validate before writing and preserve omitted settings for older clients. Never infer a replacement model.",
+    "behavior_regressions": "tests/test_question_transactions.py; tests/test_preview_browser.py; tests/test_ai_responses.py; tests/test_api.py"
+  },
+  "audited_operations": {
+    "/api/questions/{question_id}": {
+      "delete": {
+        "previous_sha256": "d8b90bbcbe17e5a8ecfa19b48f75633dce527c83f0009a76229cd3cae82d3f18",
+        "sha256": "5471030ff5360f7bfb1110eb617c9427429fe1cdc23edbb5c99aeea2913d6ec3",
+        "reason": "Preview printed numbers, scores and incoming references in one snapshot; optionally reject stale confirmation under a SQLite write lock. Legacy DELETE remains supported.",
+        "behavior_regressions": "tests/test_question_transactions.py; tests/test_preview_browser.py"
+      }
+    }
   }
 }

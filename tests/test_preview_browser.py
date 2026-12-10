@@ -2,7 +2,8 @@
 
 Run with MATHBANK_TEST_BROWSER=1 python -m pytest --noconftest
 tests/test_preview_browser.py. Requires the optional agent-browser CLI and its
-browser; neither is an application dependency. A source-only temporary copy
+browser. Put the native agent-browser executable on PATH on Windows. Neither
+is an application dependency. A source-only temporary copy
 gets its own database, uploads, token, server, and browser session.
 """
 
@@ -14,6 +15,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 import uuid
@@ -34,12 +36,25 @@ class Browser:
         self.session = session
 
     def command(self, *args, source=None):
-        result = subprocess.run(
-            [self.executable, "--session", self.session, "--json", *args],
-            input=source, text=True, capture_output=True, timeout=45,
-        )
-        assert result.returncode == 0, result.stdout + result.stderr
-        payload = json.loads(result.stdout)
+        # On Windows the browser daemon can keep inherited pipes open after
+        # the CLI exits. Files let us read the CLI output without waiting for EOF.
+        with (
+            tempfile.TemporaryFile(mode="w+", encoding="utf-8") as stdin,
+            tempfile.TemporaryFile(mode="w+", encoding="utf-8") as stdout,
+            tempfile.TemporaryFile(mode="w+", encoding="utf-8") as stderr,
+        ):
+            if source is not None:
+                stdin.write(source)
+                stdin.seek(0)
+            result = subprocess.run(
+                [self.executable, "--session", self.session, "--json", *args],
+                stdin=stdin, stdout=stdout, stderr=stderr, timeout=45,
+            )
+            stdout.seek(0)
+            stderr.seek(0)
+            output = stdout.read()
+            assert result.returncode == 0, output + stderr.read()
+        payload = json.loads(output)
         assert payload.get("success"), payload
         return payload.get("data")
 
@@ -318,6 +333,101 @@ def test_editor_confirmations_are_visible_and_restore_editing(browser, tmp_path,
     browser.command("set", "viewport", "1600", "1100")
 
 
+def test_delete_preview_rechecks_changes_before_confirmation(browser):
+    browser.command("set", "viewport", "375", "812")
+    browser.evaluate("""(() => {
+        const original = window.fetch;
+        window.originalDeleteFetch = original;
+        window.previews = 0;
+        window.deletions = [];
+        window.fetch = async (url, options={}) => {
+            if (url === '/api/questions/123/delete-impact') {
+                return Response.json({seq_num: 3, revision: 'preview-' + (++previews),
+                    papers: [{title: '<b>物理周测</b>', total_before: 10, total_after: 5,
+                              questions: [{number: 2, score: 5}]}],
+                    referencing_question_count: 1, reference_count: 2});
+            }
+            if (url === '/api/questions/123' && options.method === 'DELETE') {
+                deletions.push(options.headers['X-Question-Delete-Revision']);
+                return Response.json({detail: 'changed'}, {status: 409});
+            }
+            return original(url, options);
+        };
+        deleteQuestion(123);
+        return true;
+    })()""")
+    browser.command("wait", "--fn", "!!document.getElementById('questionDeleteModal')")
+    assert browser.evaluate("""!questionDeleteModal.querySelector('b')
+        && questionDeleteModal.textContent.includes('第 2 题')
+        && questionDeleteModal.textContent.includes('10 → 5')
+        && questionDeleteModal.textContent.includes('共 2 处')
+        && questionDeleteModal.scrollWidth <= innerWidth + 1 && !deletions.length""")
+    browser.command("click", "#questionDeleteModal [data-confirm-delete]")
+    browser.command("wait", "--fn", "previews === 2 && !!document.querySelector('[data-impact-changed]:not(.hidden)')")
+    browser.command("press", "Escape")
+    assert browser.evaluate("!document.getElementById('questionDeleteModal') && deletions.join() === 'preview-1'")
+    browser.evaluate("window.fetch = window.originalDeleteFetch; delete window.originalDeleteFetch; true")
+    browser.command("set", "viewport", "1600", "1100")
+
+
+def test_relay_protocols_round_trip_without_switching_provider(browser):
+    browser.evaluate("openSettingsModal(); true")
+    browser.command("wait", "--fn", "!!document.getElementById('settingsMetadataJson').value")
+    browser.command("wait", "--fn", "!!document.getElementById('settings_solve_model_select')")
+    before = browser.evaluate("document.getElementById('solveModelProvider').value")
+    browser.command("select", "#settingsZhongzhanGptProtocol", "responses")
+    browser.command("select", "#settingsZhongzhanClaudeProtocol", "chat_completions")
+    browser.evaluate("saveSettings({preventDefault(){}}); true")
+    browser.command("wait", "--fn", "document.getElementById('settingsModal').classList.contains('hidden')")
+    assert browser.evaluate("""fetch('/api/settings').then(r=>r.json()).then(s=>
+        s.zhongzhan_gpt_api_protocol === 'responses' &&
+        s.zhongzhan_claude_api_protocol === 'chat_completions')""")
+    assert browser.evaluate("document.getElementById('solveModelProvider').value") == before
+
+
+def test_theme_disclosure_skips_hidden_choices_and_returns_focus(browser):
+    browser.command("set", "viewport", "1440", "900")
+    browser.command("click", "#appNavDashboard")
+    browser.command("focus", "#themeDropdownBtn")
+    browser.command("press", "Tab")
+    assert browser.evaluate("!document.activeElement.closest('#themeDropdownMenu')")
+
+    browser.command("focus", "#themeDropdownBtn")
+    browser.command("press", "Enter")
+    browser.command("press", "Tab")
+    assert browser.evaluate("document.activeElement.closest('#themeDropdownMenu') !== null")
+    browser.command("press", "Escape")
+    assert browser.evaluate("themeDropdownMenu.hidden && document.activeElement === themeDropdownBtn")
+
+
+def test_paper_keyboard_reorder_keeps_focus_and_mobile_tabs_follow_arrows(browser):
+    browser.command("set", "viewport", "1440", "900")
+    browser.command("click", "#appNavPaper")
+    browser.settle()
+    browser.command("wait", "--fn", "!PaperStore.cartQuestionLoad.loading")
+    browser.evaluate("MathBankBrowserChecks.seed(3, 0, true); true")
+    browser.settle()
+    button = '.paper-q-item[data-qid="1"] [data-paper-move="down"]'
+    browser.command("focus", button)
+    browser.command("wait", "--fn", "getComputedStyle(document.activeElement.closest('.paper-canvas-toolbar')).opacity === '1'")
+    for order, direction in (([2, 1, 3], "down"), ([2, 3, 1], "up")):
+        browser.command("press", "Enter")
+        browser.command("wait", "--fn",
+                        "document.activeElement.closest('.paper-q-item')?.dataset.qid === '1'")
+        assert browser.evaluate("PaperStore.cart.map(item => item.id)") == order
+        assert browser.evaluate("document.activeElement.dataset.paperMove") == direction
+
+    browser.command("set", "viewport", "375", "812")
+    browser.command("focus", "#paperQuestionsTab")
+    browser.command("press", "ArrowRight")
+    assert browser.evaluate("document.activeElement === paperPreviewTab && paperPreviewTab.tabIndex === 0")
+    assert browser.evaluate("paperPreviewPanel.getAttribute('role') === 'tabpanel' && paperPreviewPanel.getClientRects().length > 0")
+    browser.command("press", "Home")
+    assert browser.evaluate("document.activeElement === paperQuestionsTab && paperPreviewTab.tabIndex === -1")
+    assert browser.evaluate("paperPreviewPanel.getClientRects().length === 0")
+    browser.command("set", "viewport", "1600", "1100")
+
+
 def test_resizing_repartitions_every_question_inside_footer_boundary(browser):
     browser.command("set", "viewport", "1600", "1100")
     browser.evaluate("MathBankBrowserChecks.seed(15, 2); true")
@@ -512,9 +622,11 @@ def test_import_disclosure_follows_file_type_and_reset(browser, tmp_path):
 
     browser.command('click', '#appNavImport')
     assert browser.evaluate("!document.getElementById('importSourceDetails').open && document.getElementById('texImagesSection').hidden")
+    assert browser.evaluate("document.querySelector('.import-workspace-steps [aria-current=step] strong').textContent") == "选择试卷"
     browser.command('upload', '#texFileInput', str(pdf))
     assert browser.evaluate("document.getElementById('importSourceDetails').hidden && document.getElementById('texImagesSection').hidden")
     assert browser.evaluate("!document.getElementById('pdfPageRangeContainer').classList.contains('hidden')")
+    assert browser.evaluate("document.querySelector('.import-workspace-steps [aria-current=step] strong').textContent") == "解析配置"
     browser.command('upload', '#texFileInput', str(word))
     assert browser.evaluate("document.getElementById('importFileSummary').textContent.includes('Word') && document.getElementById('pdfPageRangeContainer').classList.contains('hidden')")
     browser.command('upload', '#texFileInput', str(tex))
@@ -524,6 +636,7 @@ def test_import_disclosure_follows_file_type_and_reset(browser, tmp_path):
     browser.evaluate('clearAllImportInputs(); true')
     browser.command('wait', '--fn', "!document.getElementById('importLatexContent').value")
     assert browser.evaluate("!document.getElementById('importSourceDetails').open && document.getElementById('texImagesSection').hidden")
+    assert browser.evaluate("document.querySelector('.import-workspace-steps [aria-current=step] strong').textContent") == "选择试卷"
 
 
 def test_import_source_review_is_optional_and_retains_evidence(browser, tmp_path):
@@ -546,6 +659,7 @@ def test_import_source_review_is_optional_and_retains_evidence(browser, tmp_path
     })()
     """)
     browser.command('wait', '--fn', "!!document.querySelector('#parsed-card-1 .card-source-review-panel')")
+    assert browser.evaluate("document.querySelector('.import-workspace-steps [aria-current=step] strong').textContent") == "审查入库"
     assert browser.evaluate("document.querySelectorAll('.card-source-review-confirm').length") == 0
     assert browser.evaluate("!document.querySelector('#parsed-card-1 .card-source-review-panel').open")
     assert browser.evaluate("!document.getElementById('parsedSourceIntegrityReport').open")

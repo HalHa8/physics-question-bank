@@ -65,9 +65,11 @@ def get_settings(*, dependencies: SettingsServiceDependencies):
         "ali_bailian_key": masked_ali,
         "zhongzhan_gpt_key": masked_zz_gpt,
         "zhongzhan_gpt_base_url": zz_gpt_base,
+        "zhongzhan_gpt_api_protocol": (dependencies.os.getenv("ZHONGZHAN_GPT_API_PROTOCOL") or "auto").strip().lower(),
         "zhongzhan_gpt_ocr_model": zz_gpt_ocr_model,
         "zhongzhan_claude_key": masked_zz_claude,
         "zhongzhan_claude_base_url": zz_claude_base,
+        "zhongzhan_claude_api_protocol": (dependencies.os.getenv("ZHONGZHAN_CLAUDE_API_PROTOCOL") or "auto").strip().lower(),
         "zhongzhan_claude_ocr_model": zz_claude_ocr_model,
         "prefer_engine": prefer_engine,
         "deepseek_model": ds_model,
@@ -80,8 +82,18 @@ def get_settings(*, dependencies: SettingsServiceDependencies):
     }
 
 
-def save_settings(deepseek_key: str=Form(''), siliconflow_key: str=Form(''), ali_bailian_key: str=Form(''), zhongzhan_gpt_key: str=Form(''), zhongzhan_gpt_base_url: str=Form(''), zhongzhan_gpt_ocr_model: str=Form(''), zhongzhan_claude_key: str=Form(''), zhongzhan_claude_base_url: str=Form(''), zhongzhan_claude_ocr_model: str=Form(''), prefer_engine: str=Form('siliconflow'), deepseek_model: str | None=Form(None), siliconflow_model: str=Form('Qwen/Qwen3-VL-8B-Instruct'), ali_bailian_model: str=Form('qwen3.7-flash'), prefer_solve_model: str=Form('deepseek-v4-pro'), prefer_parse_model: str=Form('deepseek-flash'), prefer_classify_model: str=Form('deepseek-flash'), prefer_draw_model: str=Form('Qwen/Qwen3-VL-32B-Instruct'), *, dependencies: SettingsServiceDependencies):
+def save_settings(deepseek_key: str=Form(''), siliconflow_key: str=Form(''), ali_bailian_key: str=Form(''), zhongzhan_gpt_key: str=Form(''), zhongzhan_gpt_base_url: str=Form(''), zhongzhan_gpt_ocr_model: str=Form(''), zhongzhan_claude_key: str=Form(''), zhongzhan_claude_base_url: str=Form(''), zhongzhan_claude_ocr_model: str=Form(''), prefer_engine: str=Form('siliconflow'), deepseek_model: str | None=Form(None), siliconflow_model: str=Form('Qwen/Qwen3-VL-8B-Instruct'), ali_bailian_model: str=Form('qwen3.7-flash'), prefer_solve_model: str=Form('deepseek-v4-pro'), prefer_parse_model: str=Form('deepseek-flash'), prefer_classify_model: str=Form('deepseek-flash'), prefer_draw_model: str=Form('Qwen/Qwen3-VL-32B-Instruct'), zhongzhan_gpt_api_protocol: str | None=Form(None), zhongzhan_claude_api_protocol: str | None=Form(None), *, dependencies: SettingsServiceDependencies):
     try:
+        from mathbank.ai_providers import RELAY_API_PROTOCOLS
+        relay_updates = {
+            key: value.strip().lower()
+            for key, value in (
+                ("ZHONGZHAN_GPT_API_PROTOCOL", zhongzhan_gpt_api_protocol),
+                ("ZHONGZHAN_CLAUDE_API_PROTOCOL", zhongzhan_claude_api_protocol),
+            ) if isinstance(value, str)
+        }
+        if any(value not in RELAY_API_PROTOCOLS for value in relay_updates.values()):
+            return dependencies.JSONResponse({"detail": "中转协议无效"}, status_code=400)
         # Older clients and other OCR providers may omit this new field.
         deepseek_model = deepseek_model or dependencies.os.getenv("DEEPSEEK_OCR_MODEL") or "deepseek-flash"
         settings_values = {
@@ -146,6 +158,8 @@ def save_settings(deepseek_key: str=Form(''), siliconflow_key: str=Form(''), ali
         new_lines = []
 
         for line in env_lines:
+            if line.strip().removeprefix("export ").partition("=")[0].strip() in relay_updates:
+                continue
             line_strip = line.strip()
             # Skip old Pix2Text settings to clean .env
             if line_strip.startswith("PIX2TEXT_API_KEY=") or line_strip.startswith("PIX2TEXT_SERVER_TYPE="):
@@ -241,7 +255,11 @@ def save_settings(deepseek_key: str=Form(''), siliconflow_key: str=Form(''), ali
         if not keys_replaced["PREFER_DRAW_MODEL"]:
             new_lines.append(f"PREFER_DRAW_MODEL={prefer_draw_model}\n")
 
+        if relay_updates and new_lines and not new_lines[-1].endswith("\n"):
+            new_lines.append("\n")
+        new_lines.extend(f"{key}={value}\n" for key, value in relay_updates.items())
         dependencies.write_private_text_atomic(dependencies.ENV_FILE, "".join(new_lines))
+        dependencies.os.environ.update(relay_updates)
 
         # Clean current process env
         dependencies.os.environ.pop("PIX2TEXT_API_KEY", None)
