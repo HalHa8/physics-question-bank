@@ -110,6 +110,51 @@ def test_mtef_structural_plain_32_stays_plain_32():
     assert result.latex == "32"
 
 
+@pytest.mark.parametrize("selector,variation,mark,expected", [
+    (31, 1, "", r"\overleftarrow{x}"), (31, 2, "", r"\vec{x}"),
+    (31, 3, "", r"\overleftrightarrow{x}"),
+    (31, 5, "", r"\underleftarrow{x}"), (31, 6, "", r"\underrightarrow{x}"),
+    (31, 7, "", r"\underleftrightarrow{x}"),
+    (14, 0x14, "←", r"\xleftarrow{x}"), (14, 0x24, "→", r"\xrightarrow{x}"),
+    (14, 0x18, "←", r"\xleftarrow[{x}]{}"), (14, 0x28, "→", r"\xrightarrow[{x}]{}"),
+    (0, 3, "", r"\left\langle x\right\rangle"), (6, 3, "", r"\left\lfloor x\right\rfloor"),
+    (1, 2, "]", r"\left.x\right]"),
+])
+def test_mtef_template_marks_keep_direction_label_and_delimiter_boundaries(selector, variation, mark, expected):
+    children = [_mtef_line(_mtef_char('x'))]
+    if mark:
+        children.append(_mtef_char(mark, typeface=6))
+    result = decode_mtef_formula(_mtef_stream(_mtef_line(_mtef_template(selector, variation, *children))))
+    assert result.success and result.confidence == 'structural'
+    assert result.latex == expected
+
+
+@pytest.mark.parametrize("selector,variation,mark", [
+    (31, 9, ""), (31, 4, ""), (31, 0x12, ""),
+    (14, 0x14, "→"), (14, 0x14, ""), (14, 0x24, "↔"), (14, 0x1C, "←"),
+    (14, 0x25, "→"), (14, 0x26, "→"), (25, 1, ""), (25, 0, ""),
+    (10, 1, ""), (10, 2, ""),
+])
+def test_mtef_template_ambiguity_never_defaults_to_a_different_formula(selector, variation, mark):
+    children = [_mtef_line(_mtef_char('x'))]
+    if mark:
+        children.append(_mtef_char(mark, typeface=6))
+    result = decode_mtef_formula(_mtef_stream(_mtef_line(_mtef_template(selector, variation, *children))))
+    assert not result.success and not result.latex and result.warning
+
+
+@pytest.mark.parametrize("variation,mark,expected", [
+    (0, "⏟", r"\underbrace{x}_{n}"), (1, "⏞", r"\overbrace{x}^{n}"),
+    (0, "⏞", ""), (1, "⏟", ""), (1, "→", ""), (2, "⏟", ""),
+])
+def test_mtef_horizontal_brace_checks_the_source_glyph(variation, mark, expected):
+    template = _mtef_template(24, variation, _mtef_line(_mtef_char("x")),
+                              _mtef_line(_mtef_char("n")), _mtef_char(mark, typeface=6))
+    result = decode_mtef_formula(_mtef_stream(_mtef_line(template)))
+    assert result.success == bool(expected)
+    assert result.latex == expected
+
+
 def test_mtef_character_encoding_distinguishes_latin_p_from_pi():
     latin = decode_mtef_formula(_mtef_stream(_mtef_line(_mtef_char("p"))))
     greek = decode_mtef_formula(
@@ -221,9 +266,14 @@ def test_omml_to_latex_conversions():
     assert "\\begin{aligned}" in omml_to_latex(cases_xml)
     assert "x+y=3 \\\\ x-y=1" in omml_to_latex(cases_xml)
 
-    # 5. 上划线与下极限不得压平成普通文字
-    bar_xml = """<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:bar><m:e><m:r><m:t>x</m:t></m:r></m:e></m:bar></m:oMath>"""
+    # 5. 上划线与下极限不得压平成普通文字。Word 的上划线写明 m:pos="top"；
+    # 省略 m:pos 是 Word 的下划线（Office 默认 bot）。
+    bar_xml = """<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:bar><m:barPr><m:pos m:val="top"/></m:barPr><m:e><m:r><m:t>x</m:t></m:r></m:e></m:bar></m:oMath>"""
     assert omml_to_latex(bar_xml) == "\\overline{x}"
+    for bar_pr in ("", "<m:barPr/>", "<m:barPr><m:pos/></m:barPr>",
+                   '<m:barPr><m:pos m:val="bot"/></m:barPr>'):
+        underbar_xml = f"""<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:bar>{bar_pr}<m:e><m:r><m:t>x</m:t></m:r></m:e></m:bar></m:oMath>"""
+        assert omml_to_latex(underbar_xml) == "\\underline{x}"
     limit_xml = """<m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:limLow><m:e><m:r><m:t>lim</m:t></m:r></m:e><m:lim><m:r><m:t>x→0</m:t></m:r></m:lim></m:limLow></m:oMath>"""
     assert omml_to_latex(limit_xml) == "\\lim_{x\\to 0}"
 
@@ -572,7 +622,13 @@ def test_docx_alternate_text_box_keeps_its_text_once():
     assert result["diagnostics"]["review_required"] == 0
 
 
-def test_mathtype_failure_keeps_preview_image_and_review_marker(tmp_path):
+@pytest.mark.parametrize("payload", [
+    b"\x05\x01\x00\x07" + bytes(32),
+    _mtef_stream(_mtef_line(_mtef_template(31, 9, _mtef_line(_mtef_char("F"))))),
+    _mtef_stream(_mtef_line(_mtef_template(14, 0x14, _mtef_line(_mtef_char("v")),
+                                          _mtef_char("→", typeface=6)))),
+], ids=["invalid-stream", "harpoon-force", "conflicting-velocity-arrow"])
+def test_mathtype_failure_keeps_preview_image_and_review_marker(tmp_path, payload):
     body = """
     <w:p><w:r><w:object>
       <v:shape><v:imagedata r:id="rIdPreview"/></v:shape>
@@ -588,7 +644,7 @@ def test_mathtype_failure_keeps_preview_image_and_review_marker(tmp_path):
         rels,
         {
             "word/media/equation.png": _tiny_png(),
-            "word/embeddings/equation1.bin": b"\x05\x01\x00\x07" + bytes(32),
+            "word/embeddings/equation1.bin": payload,
         },
     )
     result = extract_docx_markdown(

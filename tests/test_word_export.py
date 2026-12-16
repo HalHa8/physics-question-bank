@@ -213,6 +213,24 @@ def test_word_export_roundtrips_the_imported_mathtype_interval():
     assert 'APG_' not in readback['markdown']
 
 
+@pytest.mark.skipif(shutil.which("pandoc") is None, reason="Pandoc is not installed")
+def test_native_word_underlines_remain_bars_and_leave_undersets_intact():
+    from mathbank.docx_helper import extract_docx_markdown
+    content = r"电压 $\underline{\underline{U}}$，对照 $\underset{\_}{U}$，示数为 −2.50 mV。"
+    data, diagnostics = build_word_document("物理", "", "exam", [{
+        "question": {"id": 1, "question_type": "experiment", "content": content}, "score": 5,
+    }])
+    assert diagnostics["native_formulas"] == 2 and diagnostics["fallback_formulas"] == 0
+    root = etree.fromstring(_document_xml(data))
+    ns = {"m": word_export_helper.MATH_NS}
+    assert root.xpath("count(.//m:bar/m:e/m:bar)", namespaces=ns) == 1
+    assert root.xpath(".//m:limLow/m:lim//m:t/text()", namespaces=ns) == ["_"]
+    imported = extract_docx_markdown(data)
+    assert "物  理" in imported["markdown"] and "数  学" not in imported["markdown"]
+    assert r"\underline{\underline{" in imported["markdown"]
+    assert "−2.50 mV" in imported["markdown"] and "PBUNDER" not in imported["markdown"]
+
+
 def test_word_export_keeps_each_image_option_in_its_labeled_cell(tmp_path):
     names = ['z.png', 'b.png', 'x.png', 'a.png']
     colors = ['red', 'green', 'blue', 'black']
@@ -896,7 +914,7 @@ def test_pandoc_runtime_install_api_requires_token_and_returns_task(client, monk
 
 def test_word_export_title_block_matches_exam_layout():
     data, _ = build_word_document(
-        "2026高中数学期末考试",
+        "2026高中物理期末考试",
         "",
         "exam",
         _sample_questions(),
@@ -917,8 +935,8 @@ def test_word_export_title_block_matches_exam_layout():
     assert secret_jc == ["left"] or not secret_jc
 
     # Title, Subject, Meta info
-    assert "2026高中数学期末考试" in p_texts[1]
-    assert "数  学" in p_texts[2]
+    assert "2026高中物理期末考试" in p_texts[1]
+    assert "物  理" == p_texts[2]
     assert "本试卷共 2 题。全卷满分 10 分。考试用时 120 分钟。" in "".join(p_texts)
 
     # Notices
@@ -942,7 +960,7 @@ def test_word_export_supports_toggling_secret_and_notice():
     all_text = "".join(document.xpath(".//w:t/text()", namespaces=namespaces))
     assert "绝密" not in all_text
     assert "注意事项" not in all_text
-    assert "数  学" not in all_text
+    assert "物  理" not in all_text
     assert "考试用时" not in all_text
 
 

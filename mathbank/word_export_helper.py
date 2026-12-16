@@ -16,6 +16,7 @@ import shutil
 import subprocess
 import tempfile
 import unicodedata
+from uuid import uuid4
 import zipfile
 from dataclasses import dataclass, field
 from io import BytesIO
@@ -313,15 +314,20 @@ _WORD_FORMULA_LITERAL_COMMANDS = {
 }
 
 
-def _prepare_word_formula(formula: str) -> str:
-    r"""Adapt four known zero-argument atoms in a conversion copy only.
+def _prepare_word_formula(formula: str, *, underline_marker: str = "") -> str:
+    r"""Adapt formula tokens in the copy sent to the converter.
 
     Keep the authored formula as the OMML/fallback cache key and diagnostic.
     Full control tokens consume escaped backslash pairs before aliases; braces
     keep each expansion one atom even in ``\frac\iu\eu`` or ``x^\iu``.
     Literal/definition-bearing input stays intact rather than guessing TeX.
     """
-    if not formula or not any("\\" + name in formula for name in _WORD_EXAMZH_CONSTANTS):
+    substitutions = {name: r"{\mathrm{" + value + "}}" for name, value in _WORD_EXAMZH_CONSTANTS.items()}
+    if underline_marker:
+        # Pandoc encodes underline and an authored underset underscore identically.
+        # Tag only the underline command so the native Word bar can be restored.
+        substitutions["underline"] = r"\underset{\mathrm{" + underline_marker + "}}"
+    if not formula or not any("\\" + name in formula for name in substitutions):
         return formula
     if ("`" in formula or re.search(r"https?://|/static/|<\s*(?:code|pre|mathbank-math)\b|\[\[MBM_", formula)
             or re.search(r"\\begin\s*\{(?:verbatim\*?|Verbatim|lstlisting|minted|tikzpicture|pgfpicture|axis)\}", formula)):
@@ -331,9 +337,23 @@ def _prepare_word_formula(formula: str) -> str:
            for match in commands):
         return formula
     return _WORD_FORMULA_COMMAND.sub(
-        lambda match: "{\\mathrm{" + _WORD_EXAMZH_CONSTANTS[match.group()[1:]] + "}}"
-        if match.group()[1:] in _WORD_EXAMZH_CONSTANTS else match.group(), formula,
+        lambda match: substitutions.get(match.group()[1:], match.group()), formula,
     )
+
+
+def _restore_native_underlines(math, marker: str, expected: int) -> bool:
+    restored = 0
+    for node in reversed(list(math.iter(qn("m:limLow")))):
+        limit = node.find(qn("m:lim"))
+        base = node.find(qn("m:e"))
+        if limit is None or base is None or "".join(limit.itertext()) != marker:
+            continue
+        bar = OxmlElement("m:bar")
+        bar.append(base)
+        node.getparent().replace(node, bar)
+        restored += 1
+    return restored == expected and marker not in "".join(math.itertext())
+
 
 
 def _consume_math(text: str, start: int) -> tuple[MathToken | None, int]:
@@ -504,10 +524,14 @@ class PandocOmmlConverter:
     def _run_pandoc(self, formulas: list[str]) -> dict[str, bytes]:
         markdown_parts: list[str] = []
         markers: dict[str, str] = {}
+        underline_counts: dict[str, int] = {}
+        underline_marker = "PBUNDER" + uuid4().hex
         for index, formula in enumerate(formulas):
             marker = f"MBFORMULA{index:06d}"
             markers[marker] = formula
-            markdown_parts.extend((marker, "", f"$${_prepare_word_formula(formula)}$$", ""))
+            prepared = _prepare_word_formula(formula, underline_marker=underline_marker)
+            underline_counts[formula] = prepared.count(underline_marker)
+            markdown_parts.extend((marker, "", f"$${prepared}$$", ""))
         with tempfile.TemporaryDirectory(prefix="mathbank_word_math_") as temp_dir:
             temp_path = Path(temp_dir)
             source_path = temp_path / "formulas.md"
@@ -549,9 +573,10 @@ class PandocOmmlConverter:
             if pending_formula:
                 math_nodes = paragraph.xpath(".//m:oMath")
                 if math_nodes:
-                    from lxml import etree
-
-                    result[pending_formula] = etree.tostring(math_nodes[0])
+                    math = math_nodes[0]
+                    count = underline_counts[pending_formula]
+                    if not count or _restore_native_underlines(math, underline_marker, count):
+                        result[pending_formula] = etree.tostring(math)
                     pending_formula = None
                 elif plain_text.strip():
                     pending_formula = None
@@ -1065,7 +1090,7 @@ class WordExamBuilder:
             subject_p.alignment = WD_ALIGN_PARAGRAPH.CENTER
             subject_p.paragraph_format.space_before = Pt(2)
             subject_p.paragraph_format.space_after = Pt(4)
-            run = subject_p.add_run("数  学")
+            run = subject_p.add_run("物  理")
             _set_run_font(run, 15, bold=True, cjk_font=CJK_TITLE_FONT)
 
         if subtitle:

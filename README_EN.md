@@ -121,6 +121,8 @@ installation, or Node.js. Configure a provider in the app's API settings or
 create a local `.env` from `.env.example` for AI features. External AI requests
 send the selected question content or images to that provider; review privacy
 and reuse rights first.
+When importing a Word paper, follow the extraction notes and check vector directions, integral limits and root indices against the original. If the document contains no formula preview, the question may show only the parts PhysicsBank could read.
+
 Automatic PDF/Word question splitting needs a configured parsing model. Pages
 whose text cannot be extracted reliably also need an image-capable OCR model;
 the app will not silently accept incomplete native text as a complete page.
