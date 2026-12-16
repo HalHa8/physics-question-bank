@@ -489,3 +489,14 @@
 - 在干净的 `codex/upstream-sync-20261103` 上从 `00bc369c5af5633a8d0aa5e20841fc680eaed352` 适配。复用独立 Python 3.11.15、Pillow 13.0.0、pdf-inspector 1.25.2、PyMuPDF 1.28.2。适用的 40 项锁定依赖全部匹配，无安装或升级。`pip check`、5 个改动脚本的 `node --check` 和 `git diff --check` 均通过。仅用临时源码、空库和合成数据，模型与上传回执采用本机模拟，无付费调用。
 - 首轮发现导出模板缺少严格缺字检查，已补齐。浏览器初测暴露了按键模拟、组卷载入时序和上游补页假设的差异，已按Chrome 实际键盘事件和物理版实际行为复验。最终专项 331 通过、2 跳过，原生 XeLaTeX 与 Pandoc 等导出专项 301 通过，Chrome 21 通过，覆盖 375 像素、深浅色、删题重确认、导入队列、A4 打印和设置保存。最终全量 4813 通过、194 跳过、10 条既有 Pillow 弃用警告，耗时 298.60 秒。证据保存在本轮隔离日志 `pb1210-finalfocus.log`、`pb1210-physics-native.log`、`pb1210-browser4.log`、`pb1210-full-final.log`。
 - 功能提交 `c779698e75f1f7bf6a22ea59ee7ae5dfd9e6b458` 已快进到 `codex/refactor-backend-modules`。由合并后源码隔离启动并通过健康检查，关键后端与原生导出复验 369 通过，Chrome 复验 8 通过（`pb1210-postmerge.log`、`pb1210-postbrowser.log`）。本批仅推送解耦分支，远端提交和 CI 状态以推送后的核对结果为准。
+
+## 2026-12-17　Word 公式符号和物理试卷抬头
+
+本批核对 MathBank 默认分支 main 的 7522ac3aa20f3cfe58eec81697a5934f3568fe8a..37b507165c4a5358e1ef99f25fc907b1d37e25a5 共四个提交。解耦分支的适配起点为 e94984d755287c79249487b745fb882662ecc1e5。此前 3.1.0 的 PDF 恢复、MinerU 等待办继续保留，累计完整同步基线仍为 439d18d。本批已验收的增量截至 37b5071。
+
+- 采用 Parikshit Pawde（codemaster844）的 ca65b11c34c479df190c2d0573bb3165a22cc74c，按 Word 默认值解释省略位置的公式横线及分组符号。采用 JudgePeach 的 c2e09d85334332cdfd79868e2947f1d0bc30ed54，无法可靠解释的分组标记保留核对提示。bd630944fbe8c556c542ac4007792e089096fc43 为 PR #30 的合入点，其内容已随前两项处理。
+- 采用 JudgePeach 的 37b507165c4a5358e1ef99f25fc907b1d37e25a5。导入时按原文处理隐藏的根指数、求和或积分上下限和显式留空的括号。旧版 MathType 矢量保留可判定的方向及上下位置，有歧义的箭头、鱼叉或冲突标记保留核对提示。中英文使用说明补充了核对要点和原卷缺少预览图时的限制。
+- 原生往返测试发现，Pandoc 将下划线写成下置下划符，会和用户手写的下标记号混淆。仅在导出转换副本中标识真正的下划线并恢复为 Word 公式横线。新增嵌套横线及手写下置下划符的回归。正式 Word 试卷原有的“数  学”抬头改为“物  理”，相应输出断言随此行为更新。回归包含矢量方向、闭合积分和带符号的 −2.50 mV。
+- 复用独立 Python 3.11.15、Pillow 13.0.0 和 pdf-inspector 1.25.2，40 项适用的锁定依赖匹配，pip check 通过。本次没有依赖、数据库、JavaScript 或 API 契约变更。验证使用隔离源码、临时空库和合成文档，无付费模型请求。
+- 相关专项（含原生导出）288 项通过，浏览器导入核对卡片和原生 Word 导出回读两项通过，文档与保护规则专项 159 项通过。首次全量运行时，临时 Git 仓库继承的测试进程配置缺值，导致相关用例报错。隔离测试进程的 Git 配置后，全量 4913 项通过、194 项跳过，耗时 331.94 秒，10 条既有 Pillow 弃用警告。日志为 accepted-focus.log、accepted-browser.log、accepted-full.log 和 docs.log。
+- 功能提交 63fbaf5ef99265447300ac9feba0dcfab322c89f 从独立更新分支快进合入 codex/refactor-backend-modules。使用该提交的源码重新隔离启动，健康检查通过，原生导出等专项 288 项通过，Chrome 核对和 Word 回读两项通过。证据见 postmerge-focus.log 和 postmerge-browser.log。
