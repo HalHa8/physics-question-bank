@@ -100,6 +100,8 @@ CI artifacts expire; if none is available, use the source instructions below.
 Back up your database before moving or updating the extracted folder; see
 `覆盖升级说明.txt` inside the package.
 
+Use spaces to combine terms in the question bank or paper builder, for example “voltage mV”. Each term must match, possibly in different fields. Units are case-sensitive. Use `#number` for the displayed question number. Edit main and auxiliary knowledge points from a question or an import review card. AI suggestions require confirmation. The default theme is ocean blue; saved preferences take precedence.
+
 ## Run from source
 
 ```bash

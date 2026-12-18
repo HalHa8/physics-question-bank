@@ -22,7 +22,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import declarative_base, relationship, sessionmaker
 from mathbank.paths import DATABASE_FILE, sqlite_url
 from mathbank.question_types import normalize_section_order
-from mathbank.question_assets import without_review_only_assets
+from mathbank.question_assets import visible_question_text, without_review_only_assets
 from mathbank.sub_knowledge import normalize_sub_knowledge, resolve_active_version
 
 
@@ -54,6 +54,7 @@ def _configure_sqlite_connection(dbapi_connection, _connection_record):
 
     if not isinstance(dbapi_connection, sqlite3.Connection):
         return
+    dbapi_connection.create_function("visible_question_text", 1, visible_question_text, deterministic=True)
     cursor = dbapi_connection.cursor()
     try:
         cursor.execute("PRAGMA foreign_keys=ON")

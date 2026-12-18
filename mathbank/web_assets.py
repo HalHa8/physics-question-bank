@@ -33,9 +33,10 @@ def build_index_response(*, static_dir: Path, js_dir: Path, css_dir: Path,
             html_content = html_content.replace(f'src="/static/js/{js}"', f'src="/static/js/{js}?v={mtime}"')
 
         # Inject dynamic cache-busting version parameter for app.css and favicon assets
-        css_path = str(css_dir / "app.css")
-        css_mtime = int(os.path.getmtime(css_path)) if os.path.exists(css_path) else 0
-        html_content = html_content.replace('/static/css/app.css', f'/static/css/app.css?v={css_mtime}')
+        for name in ("app.css", "knowledge-points.css"):
+            css_path = css_dir / name
+            mtime = int(css_path.stat().st_mtime) if css_path.is_file() else 0
+            html_content = html_content.replace(f"/static/css/{name}", f"/static/css/{name}?v={mtime}")
 
         fav_path = str(static_dir / "favicon.png")
         fav_mtime = int(os.path.getmtime(fav_path)) if os.path.exists(fav_path) else 0

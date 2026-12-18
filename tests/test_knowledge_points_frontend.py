@@ -9,6 +9,8 @@ API = (ROOT / "static/js/api.js").read_text(encoding="utf-8")
 EDITOR = (ROOT / "static/js/editor.js").read_text(encoding="utf-8")
 
 
+POINTS = (ROOT / "static/js/knowledge-points.js").read_text(encoding="utf-8")
+
 def section(source, start, end):
     offset = source.index(start)
     return source[offset:source.index(end, offset)]
@@ -127,7 +129,7 @@ def test_paper_filters_share_semantics_without_touching_the_cart():
 
 
 def test_directory_caching_uses_the_current_curriculum_and_never_hydrates_labels():
-    loader = section(EDITOR, "async function loadKnowledgePointCatalog", "function reloadBankKnowledgePointFilters")
+    loader = section(POINTS, "async function loadKnowledgePointCatalog", "function reloadBankKnowledgePointFilters")
     extra = r"""
       const knowledgePointCatalogCache=new Map(),knowledgePointNames=new Map();
       let renders=0;const requests=[];
@@ -149,7 +151,7 @@ def test_directory_caching_uses_the_current_curriculum_and_never_hydrates_labels
 
 
 def test_directory_fetches_every_page_before_publishing_or_marking_ready():
-    loader = section(EDITOR, "async function loadKnowledgePointCatalog", "function reloadBankKnowledgePointFilters")
+    loader = section(POINTS, "async function loadKnowledgePointCatalog", "function reloadBankKnowledgePointFilters")
     extra = r"""
       const knowledgePointCatalogCache=new Map(),knowledgePointNames=new Map();
       const requests=[];let renders=0;
@@ -182,7 +184,7 @@ def test_directory_fetches_every_page_before_publishing_or_marking_ready():
 
 
 def test_directory_failure_keeps_the_last_complete_cache_and_never_accepts_partial_pages():
-    loader = section(EDITOR, "async function loadKnowledgePointCatalog", "function reloadBankKnowledgePointFilters")
+    loader = section(POINTS, "async function loadKnowledgePointCatalog", "function reloadBankKnowledgePointFilters")
     extra = r"""
       const knowledgePointCatalogCache=new Map(),knowledgePointNames=new Map();
       function knowledgePointVersion(){return window.activeCurriculumVersion;}
@@ -220,7 +222,7 @@ def test_directory_failure_keeps_the_last_complete_cache_and_never_accepts_parti
 
 
 def test_forced_directory_reload_cannot_be_overwritten_by_a_late_same_version_request():
-    loader = section(EDITOR, "async function loadKnowledgePointCatalog", "function reloadBankKnowledgePointFilters")
+    loader = section(POINTS, "async function loadKnowledgePointCatalog", "function reloadBankKnowledgePointFilters")
     extra = r"""
       const knowledgePointCatalogCache=new Map(),knowledgePointNames=new Map(),requests=[];
       let renders=0;
@@ -240,7 +242,7 @@ def test_forced_directory_reload_cannot_be_overwritten_by_a_late_same_version_re
 
 
 def test_untrusted_names_are_written_as_dom_text():
-    node_factory = section(EDITOR, "function knowledgePointNode", "function knowledgePointButton")
+    node_factory = section(POINTS, "function knowledgePointNode", "function knowledgePointButton")
     extra = "const document={createElement:tag=>({tag,textContent:'',className:''})};\n" + node_factory
     run_js("const name=" + json.dumps('<img src=x onerror="bad()">', ensure_ascii=False)
            + ";const node=knowledgePointNode('span',name);assert.equal(node.textContent,name);"

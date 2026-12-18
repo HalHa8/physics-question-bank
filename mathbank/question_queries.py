@@ -1,5 +1,7 @@
 """Question queries; all application dependencies are explicit."""
 
+import json
+from sqlalchemy import false, func, or_, select
 from typing import List, Optional
 from pathlib import Path
 from fastapi import BackgroundTasks, Depends, File, Form, Header, HTTPException, Query, Request, Response, UploadFile
@@ -68,6 +70,38 @@ def get_seq_mapping(db: Session, question_ids=None, *, dependencies: QuestionQue
     return {question_id: int(seq_num) for question_id, seq_num in rows}
 
 
+def _apply_quick_search(query, keyword, db, model):
+    """Match every literal term across visible fields, preserving unit case."""
+    keyword = keyword.strip()
+    terms = list(dict.fromkeys(keyword.split()))
+    if not terms:
+        return query
+
+    fields = (func.visible_question_text(model.content), func.visible_question_text(model.answer_markdown),
+              func.visible_question_text(model.review), model.source, model.tags)
+    number = keyword.removeprefix("#")
+    if number.isascii() and number.isdigit():
+        digits = number.lstrip("0")
+        target = None
+        if digits and len(digits) <= 19 and int(digits) <= 2**63 - 1:
+            target = db.query(model.id).order_by(model.id.asc()).offset(int(digits) - 1).limit(1).scalar()
+        exact_number = model.id == target if target is not None else false()
+        if keyword.startswith("#"):
+            return query.filter(exact_number)
+        return query.filter(or_(exact_number, *(func.instr(field, keyword) > 0 for field in fields)))
+
+    # Bound SQL depth and the number of parameters even for pasted paragraphs.
+    for term in terms[:8]:
+        query = query.filter(or_(*(func.instr(field, term) > 0 for field in fields)))
+    if len(terms) > 8:
+        tail = func.json_each(json.dumps(terms[8:], ensure_ascii=False)).table_valued("value")
+        missing = select(1).select_from(tail).correlate(model)
+        for field in fields:
+            missing = missing.where(func.instr(func.coalesce(field, ""), tail.c.value) == 0)
+        query = query.filter(~missing.exists())
+    return query
+
+
 def list_questions(q: str=None, search: str=None, compulsory: str=None, category_compulsory: str=None, chapter: str=None, category_chapter: str=None, knowledge: str=None, category_knowledge: str=None, include_sub_knowledge: bool=False, sub_knowledge: Optional[List[str]]=Query(None), sub_knowledge_mode: str='any', knowledge_point_codes: Optional[List[str]]=Query(None), knowledge_point_mode: str='any', knowledge_point_role: str='main', knowledge_point_status: str='all', knowledge_point_unlabeled: bool=False, qtype: str=None, question_type: str=None, difficulty: str=None, source: str=None, page: Optional[int]=None, page_size: int=20, sort: str='desc', knowledge_points: Optional[str]=None, point_match: str='any', point_role: str='all', point_unlabeled: bool=False, db: Session=Depends(get_db), *, dependencies: QuestionQueriesDependencies):
     search_q = q or search
     comp_val = compulsory or category_compulsory
@@ -85,22 +119,8 @@ def list_questions(q: str=None, search: str=None, compulsory: str=None, category
         query = query.options(*dependencies.question_summary_load_options())
     else:
         query = query.options(dependencies.selectinload(dependencies.Question.curriculum_mappings).selectinload(dependencies.QuestionCurriculum.sub_knowledge_rows), dependencies.selectinload(dependencies.Question.knowledge_points))
-    target_id_by_seq = None
     if search_q:
-        clean_q = search_q.strip()
-        if clean_q.startswith('#'):
-            clean_q = clean_q[1:]
-        if clean_q.isdigit():
-            seq_val = int(clean_q)
-            if seq_val >= 1:
-                row = db.query(dependencies.Question.id).order_by(dependencies.Question.id.asc()).offset(seq_val - 1).limit(1).first()
-                if row:
-                    target_id_by_seq = row[0]
-    if search_q:
-        if target_id_by_seq is not None:
-            query = query.filter((dependencies.Question.id == target_id_by_seq) | dependencies.Question.content.like(f'%{search_q}%') | dependencies.Question.source.like(f'%{search_q}%') | dependencies.Question.answer_markdown.like(f'%{search_q}%') | dependencies.Question.review.like(f'%{search_q}%') | dependencies.Question.tags.like(f'%{search_q}%'))
-        else:
-            query = query.filter(dependencies.Question.content.like(f'%{search_q}%') | dependencies.Question.source.like(f'%{search_q}%') | dependencies.Question.answer_markdown.like(f'%{search_q}%') | dependencies.Question.review.like(f'%{search_q}%') | dependencies.Question.tags.like(f'%{search_q}%'))
+        query = _apply_quick_search(query, search_q, db, dependencies.Question)
     try:
         paths = [dependencies.json.loads(path) for path in sub_knowledge or []]
         query = dependencies.apply_curriculum_filters(query, comp_val, chap_val, know_val, include_sub_knowledge=include_sub_knowledge, sub_knowledge=paths, sub_knowledge_mode=sub_knowledge_mode)

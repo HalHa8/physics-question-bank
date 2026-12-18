@@ -76,16 +76,22 @@
       ]
     },
     "list_questions": {
-      "source_commit": "bf587bbd8f7fc4ca3c181e668437849bbcb5a098",
-      "reason": "Compact list/association projections, explicit references and literal assets; optional indexed knowledge filters coexist with legacy PhysicsBank aliases.",
-      "previous_body_sha256": "b5a005822e5794b802fe58662e82db10ce82d8be16bf254e732e0d5304cd6d5b",
-      "behavior_regressions": "tests/test_api.py; tests/test_question_references_api.py; tests/test_library_transfer_api.py; tests/test_physics_knowledge_points.py",
+      "source_commit": "e3e839dd1dca0622dee470e208c3593d4dcc9e05",
+      "reason": "Require each whitespace-separated term in at least one visible field, match physics units with their original case, exclude image URLs and treat #n as an exact sequence lookup. Existing curriculum filters and pagination continue to apply.",
+      "previous_body_sha256": "eb0c5e26860111e61d748895a1f36f7ff9f4c5e8eedf7c9e46ea6b40c4a00ceb",
+      "behavior_regressions": "tests/test_quick_search_physics.py; tests/test_physics_workspace_updates_browser.py; tests/test_physics_knowledge_points.py",
       "previous_audits": [
         {
           "upstream_commit": "763b345374773a13cec987c42ae21fc5753d57df",
           "reason": "Add exact indexed knowledge-point ANY/ALL, main-role and unlabeled filters without changing existing search or pagination.",
           "previous_body_sha256": "2839b3aec522c8755a27651383cc47d45f8395465a8fe5137b6e2459da421ec2",
           "behavior_regressions": "tests/test_physics_knowledge_points.py; tests/test_physics_knowledge_browser.py"
+        },
+        {
+          "source_commit": "bf587bbd8f7fc4ca3c181e668437849bbcb5a098",
+          "reason": "Compact list/association projections, explicit references and literal assets; optional indexed knowledge filters coexist with legacy PhysicsBank aliases.",
+          "previous_body_sha256": "b5a005822e5794b802fe58662e82db10ce82d8be16bf254e732e0d5304cd6d5b",
+          "behavior_regressions": "tests/test_api.py; tests/test_question_references_api.py; tests/test_library_transfer_api.py; tests/test_physics_knowledge_points.py"
         }
       ]
     },
@@ -905,7 +911,7 @@
     "get_settings": "b65e2475aa9b2cc3e74c1060d99a4d3e6b1d7773f6c206e2b76b3c0f36bae5c7",
     "save_settings": "ca1a67e5d1e9b538ceebd5c65d04400f5ba84138df6423427edb9a35bc35150c",
     "get_seq_mapping": "eba47c6034ef55a8326fc88f1dad7d8a412cc04678645e46851cec381907e1c5",
-    "list_questions": "eb0c5e26860111e61d748895a1f36f7ff9f4c5e8eedf7c9e46ea6b40c4a00ceb",
+    "list_questions": "d0759a844536dc7f1c9e4e357360183ba581a47f8841fb01e6fe88f498f09adb",
     "_duplicate_payload_list": "4a90815efea521dec8394a084557875d28f019bf7262ac5470c3be6b4ca7d63c",
     "_duplicate_input_from_payload": "57a65674dee27f182dac674d560eb19bef9b78ca1f7357c726cb308a061267db",
     "_prompt_visible_image_paths": "fe409476df3071a7b2018d3e6a82b0f255dadac8fbd23d4a573fe358fbdbb7b9",

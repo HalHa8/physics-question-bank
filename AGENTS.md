@@ -9,7 +9,7 @@
 - **后端渐进式模块架构**：根目录 `main.py` 继续作为 `uvicorn main:app` 兼容入口；后端领域能力统一集中在 `mathbank/`。`database.py` 提供 SQLite ORM 与 Session，`db_migrations.py` 提供版本化、备份优先的数据库迁移，`backup.py` 提供带清单校验的完整备份与恢复，`asset_security.py` 统一校验上传内容与本地资产路径，`task_manager.py` 提供有界异步任务、协作取消与临时资源生命周期，`health.py` 提供启动就绪诊断，`paper_helper.py` 提供 LaTeX/PDF 编译排版，`sync_helper.py` 只负责 JSON 同步导出与 AI 题库导出，`paths.py` 统一锚定持久化与捆绑路径。`curriculums.py` 加载四套教材 JSON，`prompts.py` 提供纯提示构建器，`ai_providers.py`、`ai_http.py`、`ai_json.py` 分别统一模型供应商解析、AI HTTP 请求与结构化输出解析。运维、迁移、检索与 Release 工具统一位于 `scripts/`，从项目根目录使用 `python3 -m scripts.<模块名>` 运行。严禁重新在根目录新增业务模块或复制供应商判断规则。
 - **数据库**：SQLite + SQLAlchemy（轻量级，数据存储在本地 `.db` 文件中）。
 - **前端页面**：纯 HTML + 原生 JavaScript。
-- **前端脚本拆分**：前端 JS 采用无编译的“渐进式级联加载”架构，按 `api.js`、`editor.js`、`ocr.js`、`import.js`、`paper.js`、`dashboard.js` 的顺序加载；前四个模块负责 API/全局状态、编辑与渲染、OCR 图像交互、导入拆卷，`paper.js` 负责组卷，`dashboard.js` 负责首页。加载顺序严格依存，不允许产生任何编译及捆绑动作。
+- **前端脚本拆分**：前端 JS 采用无编译的“渐进式级联加载”架构，主模块按 `api.js`、`knowledge-points.js`、`editor.js`、`ocr.js`、`import.js`、`paper.js`、`dashboard.js` 的顺序加载；前五个模块负责 API/全局状态、知识点选择、编辑与渲染、OCR 图像交互、导入拆卷，`paper.js` 负责组卷，`dashboard.js` 负责首页。加载顺序严格依存，不允许产生任何编译及捆绑动作。
 - **前端样式与字体**：Tailwind CSS + FontAwesome 图标库 + Inter/Outfit 字体包（均已下载至本地 `/static/lib` 支持 100% 离线使用与跨平台系统降级）。
 - **公式渲染**：KaTeX（已下载至本地支持 100% 离线数学公式渲染），必须支持题干与解析框实时解析、秒级渲染。
 - **物理试卷打印**：网页卷面和答案共用题号，打印前核对所有题目已载入、图像可用和版面可容纳。逐题留白的行数、厘米数和全卷默认值由组卷服务保存至试卷元数据。网页、Word、XeLaTeX 共用 `mathbank/paper_layout.py` 的尺寸。保留物理题型、单位和旧试卷的零分值。
@@ -235,7 +235,7 @@
 ### 3.14 后端功能边界与渐进式解耦
 - **独立物理知识点与数据库版本**：本项目 v11 新增独立身份、P教材推荐位置、题目主辅关系三表；当前 PhysicsBank schema v12 再增加历史细分关系、来源标记、引用与文档入库回执四表和排序索引，不等同于 MathBank v12/v14。升级必须先生成独立校验快照再事务化迁移，验证唯一约束/索引/FK/值域；完整备份计数并验证所有已知表。旧题位置、标签、正文、解析和配图不重写，空标注合法。只补缺失的80项自建phy:目录与P路径，保留教师名称、别名及local:自建点；不导入数学平台大目录。旧程序不能直接打开新版库，回退用升级前完整备份并另存新增资料。
 - **知识点读写与检索**：纯逻辑在knowledge_points，HTTP边界在knowledge_point_service，不反向导入入口、不在GET写库。题目标注与题目及资产共用事务；缺参保留、显式[]清空，非法编码/重复点/角色/状态拒绝。人工点为confirmed；AI仅复用当前分类/拆题请求，按已安装目录和逐字证据给suggested，不自动新建或采信模型自报确认。编辑器和导入题卡明确显示“待确认”，教师逐项确认、改主辅或移除。保留旧knowledge_points/point_match/point_role/point_unlabeled别名，并支持新版精确ANY/ALL/状态过滤。
-- **知识点状态与兼容层**：api.js中的KnowledgePointState是唯一状态；knowledge-points.js仅导出旧PhysicsKnowledgePoints兼容别名。绑定既有EditorState、保存快照、Dirty和草稿，迟到目录/创建/分类/保存不能覆盖新会话、教材或编辑。目录只读完整分页，教材位置仅推荐范围而非知识点身份。用textContent展示不可信名称。桌面/375px实测主辅、待确认、人工确认、组合检索、自建别名、草稿、查重决策及迟到响应。
+- **知识点状态与兼容层**：api.js中的KnowledgePointState是唯一状态；knowledge-points.js承载共享选择器并保留旧PhysicsKnowledgePoints兼容别名。绑定既有EditorState、保存快照、Dirty和草稿，迟到目录/创建/分类/保存不能覆盖新会话、教材或编辑。目录只读完整分页，教材位置仅推荐范围而非知识点身份。用textContent展示不可信名称。桌面/375px实测主辅、待确认、人工确认、组合检索、自建别名、草稿、查重决策及迟到响应。
 - **新增领域边界**：library_transfer_service负责分享包HTTP事务，document_project_runtime保留上游实验边界；仍由application_factory、冻结依赖契约、domain_registry及RuntimeState装配。文档服务扩展依赖必须明确注入，不能以None默认掩盖漏装。源件存储在取得运行锁及数据库就绪后打开；initialize=False和纯导入不得落盘、访问数据库、启动线程或模型。
 - **题库分享**：library_transfer执行版本化清单、哈希、ZIP路径/链接/大小/栅格与关系预审；API导入前完整备份，失败不写库、不覆盖旧题。导入只追加，重复包不自动合并；只绑定包内引用，不串联接收端旧题。phy:/local:身份与物理证据须往返保真。排除密钥、配置、程序及无关图片，仍需检查材料许可和私人信息；content_sources只说明实际采用的来源，不继承数学题库授权声明。
 - **文档、费用和实验开关**：PDF_CLOUD_ONLY=True与上游3.0一致，本地PDF工程、片段拆题和检查点实验保留但不开放，不以组件测试冒充功能可用。Word恢复需用户点击并确认可能产生费用。额外原文核验默认关闭；PDF最多1次、Word最多3次已选择的核验，修正/复核追加预算为0。一次付费请求后不自动兜底、重试或静默换模型；保留成功题组、原文、页码、类型化配置/超时错误与取消边界。PDF低分辨率只用于请求副本，不改变预览/裁图像素。
@@ -318,3 +318,5 @@
 - **上游兼容边界**：合并 MathBank 上游功能时保留物理版默认课程 `P`、六种题型、物理 AI 约束、常规试卷默认模板及独立数据目录；上游数学版专属展示或示例不得在物理版重新成为默认。
 
 - **PhysicsBank schema 13（2026-11-18 隔离开发）**：分享包精确归档导入回执表 `library_import_receipts` 使用 SHA256 主键、导入时间和题数。沿用 PhysicsBank 自有版本序列，旧库先快照再事务迁移，迁移及备份恢复校验均验证回执表结构。分享包按 ZIP 原始字节摘要识别重复（改名仍识别，重新打包视为新包）；成功导入与回执同一事务提交。重复包须明确确认，可取消；暂存最多 10 分钟，确认不重传、同一任务确认重放不重复追加。保留导入前备份、物理课程隔离、15 秒查询超时及未知提交结果保护。
+
+- **工作台与知识点**：首次启动或配色无效时使用深海蓝。保留已保存的配色和夜间模式。知识点选择器位于 `static/js/knowledge-points.js`，复用 `KnowledgePointState`，教师确认和主辅调整分别处理。导入卡片只修改当前草稿。网页题库和组卷检索逐词比较可见字段，区分单位大小写，`#题号` 按全库显示序号精确定位。

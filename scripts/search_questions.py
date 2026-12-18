@@ -9,7 +9,7 @@ import sys
 
 from mathbank.curriculums import DEFAULT_DIFFICULTIES, DEFAULT_QUESTION_TYPES
 from mathbank.paths import DATABASE_FILE
-from mathbank.question_assets import image_search_spans
+from mathbank.question_assets import visible_question_text as _search_text
 
 
 DB_PATH = str(DATABASE_FILE)
@@ -31,16 +31,6 @@ def get_association_group(question_id):
     with closing(_connect()) as db:
         row = db.execute("SELECT association_group_id FROM questions WHERE id=?", (question_id,)).fetchone()
     return (row[0] or "").strip() or None if row else None
-
-
-def _search_text(value):
-    text = value or ""
-    if "![" not in text and "\\includegraphics" not in text and "<img" not in text.lower():
-        return text
-    chars = list(text)
-    for start, end in image_search_spans(text):
-        chars[start:end] = " " * (end - start)
-    return "".join(chars)
 
 
 def _rules(includes, excludes):

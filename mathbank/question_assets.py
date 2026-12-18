@@ -290,6 +290,17 @@ def image_search_spans(text: str):
     yield from sorted(spans)
 
 
+def visible_question_text(value):
+    """Mask image URLs only in the copy used to match search terms."""
+    text = value or ""
+    if "![" not in text and "\\includegraphics" not in text and "<img" not in text.lower():
+        return text
+    chars = list(text)
+    for start, end in image_search_spans(text):
+        chars[start:end] = " " * (end - start)
+    return "".join(chars)
+
+
 def without_review_only_assets(references, content: str, answer_markdown: str, review: str) -> list[str]:
     """Keep ordinary/legacy figures, excluding only images owned by commentary.
 
